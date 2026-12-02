@@ -108,6 +108,26 @@
   .switch button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
   .tag { display: inline-block; font-size: 11px; line-height: 1.5; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; vertical-align: 1px; margin-right: 6px; }
   .acct-name { font-weight: 600; }
+  .capture { display: flex; flex-wrap: wrap; gap: 8px; }
+  .capture input { flex: 1 1 16rem; font-size: 16px; padding: 10px 12px; background: var(--panel); }
+  .board-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .board-tools input { max-width: 20rem; background: var(--panel); }
+  .item-open { all: unset; cursor: pointer; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .item-open:hover { text-decoration: underline; }
+  .item-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .hook { font-size: 13px; color: var(--muted); font-style: italic; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .extras { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); }
+  .extras a { color: var(--accent); }
+  .posted-list { list-style: none; margin: 0; padding: 0 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .posted-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .posted-list .grow-1 { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+  dialog { border: 1px solid var(--line); border-radius: 14px; padding: 0; background: var(--panel); color: var(--fg); width: min(36rem, calc(100vw - 32px)); max-height: calc(100vh - 32px); box-shadow: var(--shadow); }
+  dialog::backdrop { background: rgba(10, 12, 18, 0.45); }
+  dialog form.f { padding: 18px; }
+  dialog h3 { font-size: 1.15rem; }
+  textarea { font: inherit; font-size: 15px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 9px; width: 100%; resize: vertical; min-height: 7rem; }
+  .danger { color: var(--bad); margin-left: auto; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   footer { color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 16px; }
   @media (prefers-reduced-motion: no-preference) { .grow { transition: height 0.5s cubic-bezier(.2,.7,.2,1), y 0.5s cubic-bezier(.2,.7,.2,1); } }
 </style>
@@ -116,12 +136,14 @@
 <div class="wrap">
   <header class="top">
     <div class="head">
-      <p class="eyebrow"><span class="acct-name" id="acct-name">All accounts</span> · Last 28 days · <span id="window">—</span></p>
+      <p class="eyebrow"><span class="acct-name" id="acct-name">All accounts</span><span id="eyebrow-stats" hidden> · Last 28 days · <span id="window">—</span></span></p>
       <h1>Creator HQ</h1>
-      <p class="take"><span id="t-who">You</span> published <b id="t-posts">—</b> <span id="t-posts-word">posts</span> that reached <b id="t-views">—</b> views and brought in <b id="t-follows">—</b> new followers.<span id="t-top-wrap"> <b id="t-top">—</b> pulled the most views.</span></p>
+      <p class="take" id="plan-take"><b id="p-bank">—</b> <span id="p-bank-w">ideas</span> waiting, <b id="p-prod">—</b> in production and <b id="p-week">—</b> due in the next 7 days.<span id="p-late-wrap" hidden> <b id="p-late" class="bad">—</b> overdue.</span></p>
+      <p class="take" id="stats-take" hidden><span id="t-who">You</span> published <b id="t-posts">—</b> <span id="t-posts-word">posts</span> that reached <b id="t-views">—</b> views and brought in <b id="t-follows">—</b> new followers.<span id="t-top-wrap"> <b id="t-top">—</b> pulled the most views.</span></p>
       <p class="note" id="sample-note" hidden>Sections marked Sample show made-up numbers so you can see how this works. Add your first post, idea or brand deal and that section switches to your own data.</p>
     </div>
     <div class="tools">
+      <button type="button" id="toggle-stats" aria-pressed="false">Show stats</button>
       <button type="button" id="export">Back up data</button>
       <label class="btn" id="import-label">Restore backup<input type="file" id="import" accept="application/json,.json"></label>
     </div>
@@ -132,7 +154,27 @@
   </div>
   <p class="msg" id="io-msg" hidden></p>
 
-  <section id="performance">
+  <section id="pipeline">
+    <div class="sec-head"><h2>Content pipeline</h2><span class="chip" data-sample="ideas" hidden>Sample</span><p>Save ideas the moment you have them, then move each one along as you make it. Click an idea to add a hook, notes or a reference link.</p></div>
+    <form class="capture" id="quick-idea">
+      <label class="sr" for="quick-title">New video idea</label>
+      <input type="text" id="quick-title" maxlength="140" required placeholder="Got a video idea? Type it and press Enter" autocomplete="off">
+      <button type="submit" class="primary">Save idea</button>
+      <button type="button" id="detail-idea">Add with details</button>
+    </form>
+    <div class="board-tools">
+      <label class="sr" for="idea-search">Search ideas</label>
+      <input type="search" id="idea-search" placeholder="Search ideas, hooks and notes" autocomplete="off">
+      <span class="meta" id="search-count"></span>
+    </div>
+    <div class="board" id="board"></div>
+    <details class="add" id="posted">
+      <summary>Posted (<span id="posted-count">0</span>)</summary>
+      <ul class="posted-list" id="posted-list"></ul>
+    </details>
+  </section>
+
+  <section id="performance" hidden>
     <div class="sec-head"><h2>Performance</h2><span class="chip" data-sample="posts" hidden>Sample</span><p>Last 28 days compared with the 28 days before.</p></div>
     <div class="kpis">
       <div class="card kpi"><span class="label">Views</span><span class="value" id="k-views">—</span><span class="delta"><b id="d-views">—</b> vs previous 28 days</span></div>
@@ -182,24 +224,7 @@
     </details>
   </section>
 
-  <section id="pipeline">
-    <div class="sec-head"><h2>Content pipeline</h2><span class="chip" data-sample="ideas" hidden>Sample</span><p>Move each idea along as you make it. Marking one posted opens Log a post with its details filled in.</p></div>
-    <div class="board" id="board"></div>
-    <details class="add" id="add-idea">
-      <summary>+ Add an idea</summary>
-      <form class="f" data-kind="ideas" id="form-idea">
-        <label class="wide">Idea<input type="text" name="title" id="idea-title" maxlength="140" required placeholder="Myth vs fact: the algorithm"></label>
-        <label>Account<select name="account" id="idea-account" data-account-select></select></label>
-        <label>Platform<select name="platform" id="idea-platform"></select></label>
-        <label>Format<select name="format" id="idea-format"></select></label>
-        <label>Stage<select name="stage" id="idea-stage"></select></label>
-        <label>Post by<input type="date" name="due" id="idea-due"></label>
-        <div class="foot"><button type="submit" class="primary">Add idea</button><span class="msg" data-msg="ideas" hidden>Added to the board.</span></div>
-      </form>
-    </details>
-  </section>
-
-  <section id="top-posts">
+  <section id="top-posts" hidden>
     <div class="sec-head"><h2>Top posts</h2><span class="chip" data-sample="posts" hidden>Sample</span><p>Your 10 most-viewed posts in the last 8 weeks. Engagement rate is likes, comments, shares and saves divided by views.</p></div>
     <div class="card tablewrap">
       <table>
@@ -235,6 +260,22 @@
       </form>
     </details>
   </section>
+
+  <dialog id="idea-dialog" aria-labelledby="idea-dialog-title">
+    <form class="f" id="idea-form">
+      <h3 class="wide" id="idea-dialog-title">Edit idea</h3>
+      <label class="wide">Idea<input type="text" name="title" id="idea-title" maxlength="140" required placeholder="Myth vs fact: the algorithm"></label>
+      <label class="wide">Hook<input type="text" name="hook" id="idea-hook" maxlength="200" placeholder="The first line people hear"></label>
+      <label class="wide">Notes or script<textarea name="notes" id="idea-notes" rows="5" placeholder="Talking points, shot list, caption ideas"></textarea></label>
+      <label class="wide">Reference link<input type="url" name="link" id="idea-link" placeholder="https://"></label>
+      <label>Account<select name="account" id="idea-account" data-account-select></select></label>
+      <label>Platform<select name="platform" id="idea-platform"></select></label>
+      <label>Format<select name="format" id="idea-format"></select></label>
+      <label>Stage<select name="stage" id="idea-stage"></select></label>
+      <label>Post by<input type="date" name="due" id="idea-due"></label>
+      <div class="foot"><button type="submit" class="primary">Save</button><button type="button" id="idea-cancel">Cancel</button><button type="button" id="idea-delete" class="danger">Delete idea</button></div>
+    </form>
+  </dialog>
 
   <footer>
     <p>Your data is saved in this browser only. It doesn't sync between devices, and clearing your browser data deletes it, so use Back up data now and then.</p>
@@ -275,6 +316,10 @@ function load() {
 let state = load();
 let acct = 'all';
 try { const a = localStorage.getItem(ACCT_KEY); if (a === 'all' || ACCT_NAME[a]) acct = a; } catch (e) { /* keep All */ }
+const STATS_KEY = 'creator-hq:show-stats';
+let showStats = false;
+try { showStats = localStorage.getItem(STATS_KEY) === '1'; } catch (e) { /* stats stay hidden */ }
+let search = '';
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); storageOk = true; } catch (e) { storageOk = false; }
   render();
@@ -364,7 +409,15 @@ function view() {
   const total = (st) => deals.filter((d) => st.includes(d.status)).reduce((s, d) => s + d.amount, 0);
   const dealTotals = {paid: total(['paid']), booked: total(['contracted', 'delivered']), talks: total(['pitched', 'negotiating'])};
   const ideas = use('ideas').filter((i) => i.stage !== 'posted').sort((a, b) => ((a.due || '9999') < (b.due || '9999') ? -1 : 1));
-  return {kpis, compare, weeks, formats, topPosts, deals, dealTotals, ideas, isSample: {posts: !state.posts.length, ideas: !state.ideas.length, deals: !state.deals.length}};
+  const posted = use('ideas').filter((i) => i.stage === 'posted').sort((a, b) => ((a.posted || '') < (b.posted || '') ? 1 : -1));
+  const today = todayStr(), weekOut = fromT(toT(today) + 7 * DAY);
+  const plan = {
+    bank: ideas.filter((i) => i.stage === 'idea').length,
+    prod: ideas.filter((i) => i.stage !== 'idea').length,
+    week: ideas.filter((i) => i.due && i.due >= today && i.due <= weekOut).length,
+    late: ideas.filter((i) => i.due && i.due < today).length,
+  };
+  return {kpis, compare, weeks, formats, topPosts, deals, dealTotals, ideas, posted, plan, isSample: {posts: !state.posts.length, ideas: !state.ideas.length, deals: !state.deals.length}};
 }
 
 /* ---------- rendering ---------- */
@@ -385,6 +438,14 @@ function render() {
   setText('t-who', acct === 'all' ? 'Across both accounts you' : acct === 'personal' ? 'On your personal account you' : 'Content Hall');
   document.querySelectorAll('#acct-switch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.acct === acct)));
   $('compare').hidden = acct !== 'all';
+  ['performance', 'top-posts', 'stats-take', 'eyebrow-stats'].forEach((id) => { $(id).hidden = !showStats; });
+  $('plan-take').hidden = showStats;
+  $('toggle-stats').textContent = showStats ? 'Hide stats' : 'Show stats';
+  $('toggle-stats').setAttribute('aria-pressed', String(showStats));
+  setText('p-bank', String(v.plan.bank)); setText('p-bank-w', v.plan.bank === 1 ? 'idea' : 'ideas');
+  setText('p-prod', String(v.plan.prod)); setText('p-week', String(v.plan.week));
+  $('p-late-wrap').hidden = !v.plan.late; setText('p-late', String(v.plan.late));
+  drawPosted(v.posted);
   drawCompare(v.compare);
   setText('t-posts', String(k.posts)); setText('t-posts-word', k.posts === 1 ? 'post' : 'posts');
   setText('t-views', short(k.views)); setText('t-follows', short(k.follows));
@@ -492,43 +553,96 @@ function update(kind, id, patch) {
 }
 function remove(kind, id) { state[kind] = state[kind].filter((x) => x.id !== id); save(); }
 
+const safeLink = (u) => (typeof u === 'string' && /^https?:\/\//i.test(u.trim()) ? u.trim() : '');
+const matches = (r) => !search || [r.title, r.hook, r.notes, r.platform, r.format].some((x) => x && String(x).toLowerCase().includes(search));
+
+function markPosted(r) {
+  update('ideas', r.id, {stage: 'posted', posted: todayStr()});
+  if (!showStats) return;
+  $('post-title').value = r.title; $('post-date').value = todayStr();
+  if (ACCT_NAME[r.account]) $('post-account').value = r.account;
+  if (PLATS.includes(r.platform)) $('post-platform').value = r.platform;
+  if (FORMATS.includes(r.format)) $('post-format').value = r.format;
+  $('add-post').open = true; $('add-post').scrollIntoView({behavior: 'smooth', block: 'start'});
+  $('post-views').focus({preventScroll: true});
+}
+
 function drawBoard(ideas) {
   const board = $('board'); board.replaceChildren();
   const today = todayStr();
+  const shown = ideas.filter(matches);
+  setText('search-count', search ? shown.length + (shown.length === 1 ? ' match' : ' matches') : '');
   STAGES.forEach(([stage, label], si) => {
     const col = el('div', 'col');
-    const items = ideas.filter((i) => i.stage === stage);
+    const items = shown.filter((i) => i.stage === stage);
     const head = el('div', 'col-head'); head.append(el('span', null, label), el('span', null, String(items.length)));
     const list = el('div', 'col-list');
     items.forEach((r) => {
       const card = el('div', 'item');
+      const title = el('button', 'item-open', r.title); title.type = 'button';
+      title.setAttribute('aria-label', 'Open ' + r.title);
+      title.addEventListener('click', () => openIdea(r));
+      card.append(title);
+      if (r.hook) card.append(el('div', 'hook', r.hook));
       const meta = el('div', 'meta'); const tag = acctTag(r); if (tag) meta.append(tag);
       meta.append(document.createTextNode([r.platform, r.format].filter(Boolean).join(' · ')));
-      card.append(el('div', 'item-title', r.title), meta);
-      if (r.due) { const d = el('div', 'meta' + (r.due < today ? ' late' : ''), (r.due < today ? 'Overdue · ' : 'Post by ') + day(r.due)); card.append(d); }
+      if (meta.childNodes.length && meta.textContent) card.append(meta);
+      if (r.due) card.append(el('div', 'meta' + (r.due < today ? ' late' : ''), (r.due < today ? 'Overdue · ' : 'Post by ') + day(r.due)));
+      const link = safeLink(r.link);
+      if (link || r.notes) {
+        const ex = el('div', 'extras');
+        if (r.notes) ex.append(el('span', null, 'Has notes'));
+        if (link) { const a = el('a', null, 'Reference ↗'); a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer'; ex.append(a); }
+        card.append(ex);
+      }
       const acts = el('div', 'actions');
       const mk = (text, aria, fn) => {
         const b = el('button', null, text); b.type = 'button'; b.setAttribute('aria-label', aria);
-        if (r.sample) { b.disabled = true; b.title = 'Sample card. Add your own idea to start your board.'; } else b.addEventListener('click', fn);
+        if (r.sample) { b.disabled = true; b.title = 'Sample card. Save your own idea to start your board.'; } else b.addEventListener('click', fn);
         acts.append(b);
       };
       if (si > 0) mk('←', 'Move back to ' + STAGES[si - 1][1], () => update('ideas', r.id, {stage: STAGES[si - 1][0]}));
       if (si < STAGES.length - 1) mk('→', 'Move to ' + STAGES[si + 1][1], () => update('ideas', r.id, {stage: STAGES[si + 1][0]}));
-      else mk('Posted', 'Mark as posted and log its stats', () => {
-        update('ideas', r.id, {stage: 'posted', posted: todayStr()});
-        $('post-title').value = r.title; $('post-date').value = todayStr();
-        if (ACCT_NAME[r.account]) $('post-account').value = r.account;
-        if (PLATS.includes(r.platform)) $('post-platform').value = r.platform;
-        if (FORMATS.includes(r.format)) $('post-format').value = r.format;
-        $('add-post').open = true; $('add-post').scrollIntoView({behavior: 'smooth', block: 'start'});
-        $('post-views').focus({preventScroll: true});
-      });
-      mk('×', 'Delete this idea', () => remove('ideas', r.id));
+      else mk('Posted', 'Mark as posted', () => markPosted(r));
       card.append(acts); list.append(card);
     });
     col.append(head, list); board.append(col);
   });
 }
+
+function drawPosted(rows) {
+  const ul = $('posted-list'); ul.replaceChildren();
+  setText('posted-count', String(rows.length));
+  if (!rows.length) { ul.append(el('li', 'meta', 'Ideas you mark as posted show up here.')); return; }
+  rows.forEach((r) => {
+    const li = el('li');
+    const t = el('span', 'grow-1'); const tag = acctTag(r); if (tag) t.append(tag); t.append(document.createTextNode(r.title));
+    li.append(t, el('span', 'meta', [r.platform, r.posted ? 'Posted ' + day(r.posted) : ''].filter(Boolean).join(' · ')));
+    const back = el('button', null, 'Move back'); back.type = 'button';
+    back.addEventListener('click', () => update('ideas', r.id, {stage: 'scheduled', posted: ''}));
+    li.append(back); ul.append(li);
+  });
+}
+
+/* ---------- idea editor ---------- */
+let editingId = null;
+function openIdea(r) {
+  const f = $('idea-form'); f.reset();
+  editingId = r && !r.sample ? r.id : null;
+  const src = r || {account: acct === 'all' ? 'personal' : acct, stage: 'idea'};
+  setText('idea-dialog-title', r ? (r.sample ? 'Sample idea' : 'Edit idea') : 'New idea');
+  ['title', 'hook', 'notes', 'link', 'platform', 'format', 'due'].forEach((k) => { $('idea-' + k).value = src[k] || ''; });
+  $('idea-account').value = ACCT_NAME[src.account] ? src.account : 'personal';
+  $('idea-stage').value = STAGE_NAME[src.stage] ? src.stage : 'idea';
+  const readOnly = !!(r && r.sample);
+  f.querySelectorAll('input, textarea, select').forEach((x) => { x.disabled = readOnly; });
+  f.querySelector('[type=submit]').hidden = readOnly;
+  $('idea-delete').hidden = !editingId;
+  const d = $('idea-dialog');
+  if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+  if (!readOnly) $('idea-title').focus();
+}
+function closeIdea() { const d = $('idea-dialog'); if (typeof d.close === 'function') d.close(); else d.removeAttribute('open'); editingId = null; }
 
 function emptyRow(tbody, cols, text) { const tr = el('tr'); const td = el('td', 'empty', text); td.colSpan = cols; tr.append(td); tbody.append(tr); }
 
@@ -572,7 +686,7 @@ function drawDeals(rows) {
 
 /* ---------- forms ---------- */
 const fill = (id, opts) => { const s = $(id); opts.forEach((o) => s.append(Array.isArray(o) ? new Option(o[1], o[0]) : new Option(o))); };
-fill('post-platform', PLATS); fill('idea-platform', PLATS); fill('post-format', FORMATS); fill('idea-format', FORMATS);
+fill('post-platform', PLATS); fill('idea-platform', [['', 'Not decided'], ...PLATS]); fill('post-format', FORMATS); fill('idea-format', [['', 'Not decided'], ...FORMATS]);
 fill('idea-stage', STAGES); fill('deal-status', DEAL_STATUS);
 document.querySelectorAll('[data-account-select]').forEach((s) => { ACCOUNTS.forEach(([v, l]) => s.append(new Option(l, v))); if (acct !== 'all') s.value = acct; });
 [['all', 'All'], ...ACCOUNTS].forEach(([v, l]) => {
@@ -622,6 +736,44 @@ $('import').addEventListener('change', (ev) => {
   };
   reader.readAsText(file);
 });
+
+/* ---------- planner controls ---------- */
+$('quick-idea').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const input = $('quick-title');
+  const title = input.value.trim(); if (!title) return;
+  state.ideas.push({id: uid(), created: new Date().toISOString(), title, account: acct === 'all' ? 'personal' : acct, stage: 'idea', platform: '', format: '', due: ''});
+  save();
+  input.value = ''; input.focus();
+});
+$('detail-idea').addEventListener('click', () => {
+  openIdea(null);
+  const typed = $('quick-title').value.trim();
+  if (typed) { $('idea-title').value = typed; $('quick-title').value = ''; }
+});
+$('idea-search').addEventListener('input', (ev) => { search = ev.target.value.trim().toLowerCase(); render(); });
+$('toggle-stats').addEventListener('click', () => {
+  showStats = !showStats;
+  try { localStorage.setItem(STATS_KEY, showStats ? '1' : '0'); } catch (e) { /* remembered for this visit only */ }
+  played = false; render();
+});
+$('idea-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const row = {};
+  new FormData(ev.target).forEach((v, k) => { row[k] = typeof v === 'string' ? v.trim() : v; });
+  if (!row.title) return;
+  if (editingId) update('ideas', editingId, row);
+  else { state.ideas.push({id: uid(), created: new Date().toISOString(), ...row}); save(); }
+  closeIdea();
+});
+$('idea-cancel').addEventListener('click', closeIdea);
+$('idea-delete').addEventListener('click', () => {
+  if (!editingId) return;
+  const btn = $('idea-delete');
+  if (btn.dataset.confirm !== '1') { btn.dataset.confirm = '1'; btn.textContent = 'Click again to delete'; return; }
+  remove('ideas', editingId); closeIdea();
+});
+$('idea-dialog').addEventListener('close', () => { const b = $('idea-delete'); b.dataset.confirm = ''; b.textContent = 'Delete idea'; editingId = null; });
 
 /* ---------- start ---------- */
 window.addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); render(); } });

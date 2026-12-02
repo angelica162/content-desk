@@ -10,7 +10,8 @@
   :root {
     --bg: #f6f7f9; --panel: #ffffff; --fg: #17191f; --muted: #5d6472; --line: #dfe2e8;
     --accent: #3d5afe; --ok: #18794e; --bad: #c62828; --warn: #a15c00;
-    --c1: #3d5afe; --c2: #e0457b; --c3: #f0a020; --c4: #19a08a;
+    --c1: #0a9396; --c2: #d6247e; --c3: #e1251b; --c4: #0a66c2;
+    --a1: #6a4cff; --a2: #e07b00; --on-acct: #ffffff;
     --tip: #ffffff; --shadow: 0 6px 24px rgba(20, 24, 40, 0.12);
     --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -20,11 +21,13 @@
     :root {
       --bg: #101217; --panel: #181b22; --fg: #eceef3; --muted: #9aa1ae; --line: #2b2f39;
       --accent: #8c9eff; --ok: #4cc38a; --bad: #ff6b6b; --warn: #f0b44c;
-      --c1: #8c9eff; --c2: #f0789f; --c3: #f5b942; --c4: #3cc7ae;
+      --c1: #3cc6c9; --c2: #f05aa5; --c3: #ff5a4f; --c4: #4d9be6;
+      --a1: #a08fff; --a2: #ffa333; --on-acct: #101217;
       --tip: #20242d; --shadow: 0 6px 24px rgba(0, 0, 0, 0.5); color-scheme: dark;
     }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; }
   body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
   .wrap { max-width: 72rem; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 40px; }
@@ -65,7 +68,7 @@
   .fmt-row { display: grid; grid-template-columns: 7.5rem 1fr; gap: 10px; align-items: center; }
   .fmt-row small { display: block; color: var(--muted); font-size: 12px; }
   .fmt-track { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .fmt-bar { height: 14px; border-radius: 3px; min-width: 2px; background: var(--c1); }
+  .fmt-bar { height: 14px; border-radius: 3px; min-width: 2px; background: var(--accent); }
   .fmt-val { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 10px; }
   .col { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -105,9 +108,19 @@
   .switch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .switch { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--panel); gap: 2px; }
   .switch button { border: 0; border-radius: 999px; padding: 6px 16px; font-size: 14px; background: transparent; color: var(--muted); }
-  .switch button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
-  .tag { display: inline-block; font-size: 11px; line-height: 1.5; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; vertical-align: 1px; margin-right: 6px; }
+  .switch button[aria-pressed="true"] { background: var(--pc, var(--fg)); color: var(--on-pc, var(--bg)); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 8px; border-radius: 999px; background: var(--pc, var(--muted)); color: var(--on-acct); white-space: nowrap; vertical-align: 1px; margin-right: 6px; }
+  .pchip { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 7px; border-radius: 999px; color: var(--pc, var(--muted)); background: color-mix(in srgb, var(--pc, var(--muted)) 14%, transparent); border: 1px solid color-mix(in srgb, var(--pc, var(--muted)) 45%, transparent); white-space: nowrap; vertical-align: 1px; margin-right: 6px; }
+  .item.has-acct { box-shadow: inset 3px 0 0 var(--pc); }
+  .col { border-top: 3px solid var(--sc, var(--line)); }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--pc); margin-right: 6px; }
   .acct-name { font-weight: 600; }
+  .thumb-box { display: flex; flex-direction: column; gap: 8px; }
+  .thumb-box label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  .thumb-box textarea { min-height: 3.5rem; }
+  .thumb-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .thumb-preview img { display: block; max-width: 100%; max-height: 280px; border-radius: 8px; border: 1px solid var(--line); }
+  .item-thumb { display: block; width: 100%; max-height: 200px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); margin-bottom: 4px; }
   .sync { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; justify-content: flex-end; }
   .sync-status { font-size: 13px; color: var(--muted); }
   .sync-status::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--muted); vertical-align: 1px; }
@@ -167,10 +180,10 @@
   <p class="msg" id="io-msg" hidden></p>
 
   <section id="pipeline">
-    <div class="sec-head"><h2>Content pipeline</h2><span class="chip" data-sample="ideas" hidden>Sample</span><p>Save ideas the moment you have them, then move each one along as you make it. Click an idea to add a hook, notes or a reference link.</p></div>
+    <div class="sec-head"><h2>Content pipeline</h2><span class="chip" data-sample="ideas" hidden>Sample</span><p>Save ideas the moment you have them, then move each one along as you make it. Click a video title to add a hook, thumbnail, notes or a reference link.</p></div>
     <form class="capture" id="quick-idea">
-      <label class="sr" for="quick-title">New video idea</label>
-      <input type="text" id="quick-title" maxlength="140" required placeholder="Got a video idea? Type it and press Enter" autocomplete="off">
+      <label class="sr" for="quick-title">New video title</label>
+      <input type="text" id="quick-title" maxlength="140" required placeholder="Got a video idea? Type its title and press Enter" autocomplete="off">
       <button type="submit" class="primary">Save idea</button>
       <button type="button" id="detail-idea">Add with details</button>
     </form>
@@ -276,8 +289,22 @@
   <dialog id="idea-dialog" aria-labelledby="idea-dialog-title">
     <form class="f" id="idea-form">
       <h3 class="wide" id="idea-dialog-title">Edit idea</h3>
-      <label class="wide">Idea<input type="text" name="title" id="idea-title" maxlength="140" required placeholder="Myth vs fact: the algorithm"></label>
+      <label class="wide">Video title<input type="text" name="title" id="idea-title" maxlength="140" required placeholder="Myth vs fact: the algorithm"></label>
       <label class="wide">Hook<input type="text" name="hook" id="idea-hook" maxlength="200" placeholder="The first line people hear"></label>
+      <div class="wide thumb-box">
+        <label>Thumbnail<textarea name="thumb" id="idea-thumb" rows="2" maxlength="300" placeholder="Me looking shocked next to a giant phone showing 1M views"></textarea></label>
+        <div class="thumb-controls">
+          <div class="switch" id="thumb-style" role="group" aria-label="Drawing style">
+            <button type="button" data-style="cartoon" aria-pressed="true">Cartoon</button>
+            <button type="button" data-style="sketch" aria-pressed="false">Rough sketch</button>
+          </div>
+          <button type="button" id="thumb-gen">Draw it with AI</button>
+          <button type="button" id="thumb-remove" hidden>Remove drawing</button>
+        </div>
+        <div class="thumb-preview" id="thumb-preview" hidden><img id="thumb-img" alt="AI drawing of the thumbnail idea"></div>
+        <p class="meta" id="thumb-status" aria-live="polite"></p>
+        <p class="meta">Drawings come from Pollinations, a free AI image service, so your description is sent to it. The free service allows about one drawing a minute.</p>
+      </div>
       <label class="wide">Notes or script<textarea name="notes" id="idea-notes" rows="5" placeholder="Talking points, shot list, caption ideas"></textarea></label>
       <label class="wide">Reference link<input type="url" name="link" id="idea-link" placeholder="https://"></label>
       <label>Account<select name="account" id="idea-account" data-account-select></select></label>
@@ -315,6 +342,10 @@ const STAGES = [['idea', 'Idea'], ['scripted', 'Scripted'], ['filmed', 'Filmed']
 const DEAL_STATUS = [['pitched', 'Pitched'], ['negotiating', 'Negotiating'], ['contracted', 'Contracted'], ['delivered', 'Delivered'], ['paid', 'Paid']];
 const STAGE_NAME = Object.fromEntries(STAGES), DEAL_NAME = Object.fromEntries(DEAL_STATUS);
 const COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'];
+const PLAT_COLOR = {TikTok: 'var(--c1)', Instagram: 'var(--c2)', YouTube: 'var(--c3)', LinkedIn: 'var(--c4)'};
+const ACCT_COLOR = {personal: 'var(--a1)', contenthall: 'var(--a2)'};
+// Pipeline columns get stronger green as work moves toward posting.
+const STAGE_COLOR = {idea: 'color-mix(in srgb, var(--ok) 20%, var(--line))', scripted: 'color-mix(in srgb, var(--ok) 40%, var(--line))', filmed: 'color-mix(in srgb, var(--ok) 60%, var(--line))', edited: 'color-mix(in srgb, var(--ok) 80%, var(--line))', scheduled: 'var(--ok)'};
 const ACCOUNTS = [['personal', 'Personal'], ['contenthall', 'Content Hall']];
 const ACCT_NAME = Object.fromEntries(ACCOUNTS);
 const KEY = 'creator-hq:v1';
@@ -632,14 +663,21 @@ function drawCompare(rows) {
   rows.forEach((r) => {
     const tr = el('tr');
     const td = (t, c) => { const x = el('td', c, t); tr.append(x); return x; };
-    const name = td(''); const b = el('button', null, r.name); b.type = 'button'; b.title = 'Show only ' + r.name;
+    const name = td(''); const b = el('button', null, ''); const dot = el('span', 'dot'); dot.style.setProperty('--pc', ACCT_COLOR[r.id]); b.append(dot, document.createTextNode(r.name)); b.type = 'button'; b.title = 'Show only ' + r.name;
     b.addEventListener('click', () => setAccount(r.id)); name.append(b);
     td(int(r.views), 'num'); td(int(r.follows), 'num'); td(r.eng == null ? '—' : pct(r.eng), 'num'); td(String(r.posts), 'num'); td(r.top || '—', 'num');
     tb.append(tr);
   });
 }
 // A small account label, shown on entries only when both accounts are on screen.
-function acctTag(r) { return acct === 'all' && ACCT_NAME[r.account] ? el('span', 'tag', ACCT_NAME[r.account]) : null; }
+function acctTag(r) {
+  if (acct !== 'all' || !ACCT_NAME[r.account]) return null;
+  const t = el('span', 'tag', ACCT_NAME[r.account]); t.style.setProperty('--pc', ACCT_COLOR[r.account]); return t;
+}
+function platChip(name) {
+  if (!name) return null;
+  const c = el('span', 'pchip', name); c.style.setProperty('--pc', PLAT_COLOR[name] || 'var(--muted)'); return c;
+}
 
 function setAccount(a) {
   acct = a;
@@ -746,19 +784,21 @@ function drawBoard(ideas) {
   const shown = ideas.filter(matches);
   setText('search-count', search ? shown.length + (shown.length === 1 ? ' match' : ' matches') : '');
   STAGES.forEach(([stage, label], si) => {
-    const col = el('div', 'col');
+    const col = el('div', 'col'); col.style.setProperty('--sc', STAGE_COLOR[stage]);
     const items = shown.filter((i) => i.stage === stage);
     const head = el('div', 'col-head'); head.append(el('span', null, label), el('span', null, String(items.length)));
     const list = el('div', 'col-list');
     items.forEach((r) => {
-      const card = el('div', 'item');
+      const card = el('div', 'item'); if (ACCT_COLOR[r.account]) { card.classList.add('has-acct'); card.style.setProperty('--pc', ACCT_COLOR[r.account]); }
       const title = el('button', 'item-open', r.title); title.type = 'button';
       title.setAttribute('aria-label', 'Open ' + r.title);
       title.addEventListener('click', () => openIdea(r));
+      if (typeof r.thumbImg === 'string' && r.thumbImg.startsWith('data:image/')) { const im = el('img', 'item-thumb'); im.src = r.thumbImg; im.alt = 'Thumbnail drawing for ' + r.title; im.loading = 'lazy'; card.append(im); }
       card.append(title);
       if (r.hook) card.append(el('div', 'hook', r.hook));
       const meta = el('div', 'meta'); const tag = acctTag(r); if (tag) meta.append(tag);
-      meta.append(document.createTextNode([r.platform, r.format].filter(Boolean).join(' · ')));
+      const pc = platChip(r.platform); if (pc) meta.append(pc);
+      if (r.format) meta.append(document.createTextNode(r.format));
       if (meta.childNodes.length && meta.textContent) card.append(meta);
       if (r.due) card.append(el('div', 'meta' + (r.due < today ? ' late' : ''), (r.due < today ? 'Overdue · ' : 'Post by ') + day(r.due)));
       const link = safeLink(r.link);
@@ -790,7 +830,8 @@ function drawPosted(rows) {
   rows.forEach((r) => {
     const li = el('li');
     const t = el('span', 'grow-1'); const tag = acctTag(r); if (tag) t.append(tag); t.append(document.createTextNode(r.title));
-    li.append(t, el('span', 'meta', [r.platform, r.posted ? 'Posted ' + day(r.posted) : ''].filter(Boolean).join(' · ')));
+    const pm = el('span', 'meta'); const pc = platChip(r.platform); if (pc) pm.append(pc); if (r.posted) pm.append(document.createTextNode('Posted ' + day(r.posted)));
+    li.append(t, pm);
     const back = el('button', null, 'Move back'); back.type = 'button';
     back.addEventListener('click', () => update('ideas', r.id, {stage: 'scheduled', posted: ''}));
     li.append(back); ul.append(li);
@@ -804,12 +845,15 @@ function openIdea(r) {
   editingId = r && !r.sample ? r.id : null;
   const src = r || {account: acct === 'all' ? 'personal' : acct, stage: 'idea'};
   setText('idea-dialog-title', r ? (r.sample ? 'Sample idea' : 'Edit idea') : 'New idea');
-  ['title', 'hook', 'notes', 'link', 'platform', 'format', 'due'].forEach((k) => { $('idea-' + k).value = src[k] || ''; });
+  ['title', 'hook', 'thumb', 'notes', 'link', 'platform', 'format', 'due'].forEach((k) => { $('idea-' + k).value = src[k] || ''; });
+  draftThumb = {style: src.thumbStyle === 'sketch' ? 'sketch' : 'cartoon', img: typeof src.thumbImg === 'string' && src.thumbImg.startsWith('data:image/') ? src.thumbImg : ''};
+  showThumb(); thumbStatus('');
   $('idea-account').value = ACCT_NAME[src.account] ? src.account : 'personal';
   $('idea-stage').value = STAGE_NAME[src.stage] ? src.stage : 'idea';
   const readOnly = !!(r && r.sample);
   f.querySelectorAll('input, textarea, select').forEach((x) => { x.disabled = readOnly; });
   f.querySelector('[type=submit]').hidden = readOnly;
+  f.querySelectorAll('.thumb-box button').forEach((b) => { b.disabled = readOnly; });
   $('idea-delete').hidden = !editingId;
   const d = $('idea-dialog');
   if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
@@ -825,7 +869,7 @@ function drawPosts(rows) {
   rows.forEach((p) => {
     const tr = el('tr');
     const td = (t, c) => { const x = el('td', c, t); tr.append(x); return x; };
-    td(day(p.date)); td(p.platform);
+    td(day(p.date)); const pcell = td(''); const pc = platChip(p.platform); if (pc) pcell.append(pc);
     const t = td('', 'title'); const tag = acctTag(p); if (tag) t.append(tag); t.append(document.createTextNode(p.title)); td(int(p.views), 'num'); td(pct(p.eng), 'num'); td(int(p.saves), 'num'); td(int(p.follows), 'num');
     const a = td('');
     if (!p.sample) { const b = el('button', null, '×'); b.type = 'button'; b.setAttribute('aria-label', 'Delete this post'); b.addEventListener('click', () => remove('posts', p.id)); a.append(b); }
@@ -864,6 +908,7 @@ fill('idea-stage', STAGES); fill('deal-status', DEAL_STATUS);
 document.querySelectorAll('[data-account-select]').forEach((s) => { ACCOUNTS.forEach(([v, l]) => s.append(new Option(l, v))); if (acct !== 'all') s.value = acct; });
 [['all', 'All'], ...ACCOUNTS].forEach(([v, l]) => {
   const b = el('button', null, l); b.type = 'button'; b.dataset.acct = v; b.setAttribute('aria-pressed', 'false');
+  if (ACCT_COLOR[v]) { b.style.setProperty('--pc', ACCT_COLOR[v]); b.style.setProperty('--on-pc', 'var(--on-acct)'); }
   b.addEventListener('click', () => setAccount(v));
   $('acct-switch').append(b);
 });
@@ -932,6 +977,7 @@ $('idea-form').addEventListener('submit', (ev) => {
   const row = {};
   new FormData(ev.target).forEach((v, k) => { row[k] = typeof v === 'string' ? v.trim() : v; });
   if (!row.title) return;
+  row.thumbStyle = draftThumb.style; row.thumbImg = draftThumb.img || '';
   if (editingId) update('ideas', editingId, row);
   else addItem('ideas', {id: uid(), created: new Date().toISOString(), ...row});
   closeIdea();
@@ -944,6 +990,75 @@ $('idea-delete').addEventListener('click', () => {
   remove('ideas', editingId); closeIdea();
 });
 $('idea-dialog').addEventListener('close', () => { const b = $('idea-delete'); b.dataset.confirm = ''; b.textContent = 'Delete idea'; editingId = null; });
+
+/* ---------- thumbnail drawings ---------- */
+let draftThumb = {style: 'cartoon', img: ''};
+const thumbStatus = (m) => setText('thumb-status', m);
+function thumbSize(format) {
+  if (['Short video', 'Story', 'Live'].includes(format)) return [360, 640];
+  if (['Carousel', 'Photo'].includes(format)) return [512, 640];
+  return [640, 360];
+}
+function thumbPrompt(text, style) {
+  return style === 'sketch'
+    ? 'Rough pencil sketch storyboard of a social media video thumbnail: ' + text + '. Loose hand-drawn lines, black and white, simple shapes, no text'
+    : 'Bold cartoon illustration for a social media video thumbnail: ' + text + '. Flat bright colors, thick outlines, expressive faces, simple background, no text';
+}
+function showThumb() {
+  const has = !!draftThumb.img;
+  $('thumb-preview').hidden = !has; $('thumb-remove').hidden = !has;
+  if (has) $('thumb-img').src = draftThumb.img; else $('thumb-img').removeAttribute('src');
+  $('thumb-gen').textContent = has ? 'Draw another' : 'Draw it with AI';
+  document.querySelectorAll('#thumb-style button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === draftThumb.style)));
+}
+async function shrink(blob, max) {
+  const bmp = await createImageBitmap(blob);
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.72);
+}
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+async function fetchDrawing(url) {
+  const res = await fetch(url);
+  if (res.ok && (res.headers.get('content-type') || '').startsWith('image/')) return res.blob();
+  let msg = '';
+  try { const j = await res.json(); msg = (j.error && j.error.message) || j.message || ''; } catch (e) { /* not JSON */ }
+  const err = new Error(msg || 'HTTP ' + res.status);
+  err.limit = res.status === 402 || res.status === 429 || /limit/i.test(msg);
+  throw err;
+}
+async function drawThumb() {
+  const text = $('idea-thumb').value.trim() || $('idea-title').value.trim();
+  if (!text) { thumbStatus('Describe the thumbnail first.'); return; }
+  const [w, h] = thumbSize($('idea-format').value);
+  const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(thumbPrompt(text, draftThumb.style)) + '?width=' + w + '&height=' + h + '&nologo=true&seed=' + Math.floor(Math.random() * 1e6);
+  const btn = $('thumb-gen'); btn.disabled = true;
+  try {
+    for (let attempt = 0; ; attempt++) {
+      thumbStatus('Drawing… this usually takes 10 to 30 seconds.');
+      try {
+        draftThumb.img = await shrink(await fetchDrawing(url), 400);
+        showThumb(); thumbStatus('');
+        return;
+      } catch (e) {
+        if (attempt >= 1) throw e;
+        // One automatic retry: after the free service's cooldown, or shortly after a hiccup.
+        const wait = e.limit ? 50 : 5;
+        for (let s = wait; s > 0; s--) {
+          thumbStatus(e.limit ? 'The free drawing service allows one drawing a minute. Trying again in ' + s + 's…' : 'That didn\'t work. Trying again in ' + s + 's…');
+          await pause(1000);
+          if (!$('idea-dialog').open) return;
+        }
+      }
+    }
+  } catch (e) {
+    thumbStatus(e.limit ? 'The free drawing service is busy. Wait a minute, then press Draw it with AI again.' : "Couldn't draw that right now (" + e.message + '). Try again in a minute.');
+  } finally { btn.disabled = false; }
+}
+$('thumb-gen').addEventListener('click', drawThumb);
+$('thumb-remove').addEventListener('click', () => { draftThumb.img = ''; showThumb(); thumbStatus(''); });
+document.querySelectorAll('#thumb-style button').forEach((b) => b.addEventListener('click', () => { draftThumb.style = b.dataset.style; showThumb(); }));
 
 /* ---------- start ---------- */
 window.addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); render(); } });

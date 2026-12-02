@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Creator HQ</title>
+<meta name="description" content="Track your posts, content pipeline and brand deals in one place. Everything is saved in this browser.">
+<style>
+  /* Layout: one column of sections; summary first, then the tools you work in. */
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --fg: #17191f; --muted: #5d6472; --line: #dfe2e8;
+    --accent: #3d5afe; --ok: #18794e; --bad: #c62828; --warn: #a15c00;
+    --c1: #3d5afe; --c2: #e0457b; --c3: #f0a020; --c4: #19a08a;
+    --tip: #ffffff; --shadow: 0 6px 24px rgba(20, 24, 40, 0.12);
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --r: 10px; color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101217; --panel: #181b22; --fg: #eceef3; --muted: #9aa1ae; --line: #2b2f39;
+      --accent: #8c9eff; --ok: #4cc38a; --bad: #ff6b6b; --warn: #f0b44c;
+      --c1: #8c9eff; --c2: #f0789f; --c3: #f5b942; --c4: #3cc7ae;
+      --tip: #20242d; --shadow: 0 6px 24px rgba(0, 0, 0, 0.5); color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 72rem; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 40px; }
+  h1, h2, h3, p { margin: 0; }
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .head { display: flex; flex-direction: column; gap: 10px; max-width: 46rem; }
+  .eyebrow, .label, .col-head { font-size: 12px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+  h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(2rem, 5vw, 2.6rem); line-height: 1.05; }
+  .take { font-size: 1.15rem; line-height: 1.5; text-wrap: pretty; }
+  .take b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; }
+  .note { padding: 10px 14px; border: 1px dashed var(--line); border-radius: var(--r); color: var(--muted); max-width: 46rem; }
+  section { display: flex; flex-direction: column; gap: 16px; }
+  .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+  .sec-head h2 { font-size: 1.35rem; font-weight: 600; }
+  .sec-head p { color: var(--muted); flex: 1 1 18rem; }
+  .chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; min-width: 0; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 12px; }
+  .kpi { display: flex; flex-direction: column; gap: 4px; }
+  .value { font-family: var(--serif); font-size: 2.1rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .delta { font-size: 13px; color: var(--muted); }
+  .delta b { font-weight: 600; }
+  .good { color: var(--ok); } .bad { color: var(--bad); }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 12px; }
+  .card h3 { font-size: 1rem; font-weight: 600; }
+  .sub { color: var(--muted); font-size: 13px; margin: 2px 0 14px; }
+  .chart { position: relative; min-height: 230px; }
+  .chart svg { display: block; width: 100%; height: 230px; overflow: visible; }
+  .chart text { fill: var(--muted); font: 12px var(--sans); }
+  .empty { color: var(--muted); padding: 18px 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 10px 0 0; padding: 0; font-size: 13px; color: var(--muted); }
+  .legend li { display: flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 2px; }
+  .tip { position: absolute; pointer-events: none; z-index: 2; background: var(--tip); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 8px; padding: 6px 10px; font-size: 13px; white-space: nowrap; }
+  .tip span { display: block; color: var(--muted); font-size: 12px; }
+  .fmt { display: flex; flex-direction: column; gap: 12px; }
+  .fmt-row { display: grid; grid-template-columns: 7.5rem 1fr; gap: 10px; align-items: center; }
+  .fmt-row small { display: block; color: var(--muted); font-size: 12px; }
+  .fmt-track { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .fmt-bar { height: 14px; border-radius: 3px; min-width: 2px; background: var(--c1); }
+  .fmt-val { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 10px; }
+  .col { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .col-head { display: flex; justify-content: space-between; padding: 2px 4px; }
+  .col-list { display: flex; flex-direction: column; gap: 8px; min-height: 2rem; }
+  .item { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 3px; }
+  .item-title { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .meta { font-size: 13px; color: var(--muted); }
+  .late { color: var(--bad); }
+  .actions { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+  button, .btn { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  button:hover:not(:disabled), .btn:hover { border-color: var(--muted); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, .btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .primary { background: var(--accent); color: #fff; border-color: var(--accent); padding: 7px 16px; font-size: 14px; }
+  @media (prefers-color-scheme: dark) { .primary { color: #0d0f14; } }
+  .tablewrap { overflow-x: auto; padding: 6px 12px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .num { text-align: right; }
+  td.title { min-width: 12rem; }
+  .pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+  .pill.paid { color: var(--ok); } .pill.delivered, .pill.contracted { color: var(--warn); } .pill.pitched, .pill.negotiating { color: var(--muted); }
+  details.add { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
+  details.add summary { cursor: pointer; padding: 10px 14px; font-weight: 600; }
+  form.f { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 10px 14px; padding: 0 14px 14px; }
+  form.f label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
+  form.f .wide { grid-column: 1 / -1; }
+  input, select { font: inherit; font-size: 15px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; min-width: 0; width: 100%; }
+  td select { width: auto; font-size: 13px; padding: 4px 6px; }
+  .foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .msg { font-size: 13px; color: var(--ok); }
+  .msg.err { color: var(--bad); }
+  .btn input { display: none; }
+  footer { color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 16px; }
+  @media (prefers-reduced-motion: no-preference) { .grow { transition: height 0.5s cubic-bezier(.2,.7,.2,1), y 0.5s cubic-bezier(.2,.7,.2,1); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="head">
+      <p class="eyebrow">Last 28 days · <span id="window">—</span></p>
+      <h1>Creator HQ</h1>
+      <p class="take">You published <b id="t-posts">—</b> <span id="t-posts-word">posts</span> that reached <b id="t-views">—</b> views and brought in <b id="t-follows">—</b> new followers.<span id="t-top-wrap"> <b id="t-top">—</b> pulled the most views.</span></p>
+      <p class="note" id="sample-note" hidden>Sections marked Sample show made-up numbers so you can see how this works. Add your first post, idea or brand deal and that section switches to your own data.</p>
+    </div>
+    <div class="tools">
+      <button type="button" id="export">Back up data</button>
+      <label class="btn" id="import-label">Restore backup<input type="file" id="import" accept="application/json,.json"></label>
+    </div>
+  </header>
+  <p class="msg" id="io-msg" hidden></p>
+
+  <section id="performance">
+    <div class="sec-head"><h2>Performance</h2><span class="chip" data-sample="posts" hidden>Sample</span><p>Last 28 days compared with the 28 days before.</p></div>
+    <div class="kpis">
+      <div class="card kpi"><span class="label">Views</span><span class="value" id="k-views">—</span><span class="delta"><b id="d-views">—</b> vs previous 28 days</span></div>
+      <div class="card kpi"><span class="label">New followers</span><span class="value" id="k-follows">—</span><span class="delta"><b id="d-follows">—</b> vs previous 28 days</span></div>
+      <div class="card kpi"><span class="label">Engagement rate</span><span class="value" id="k-eng">—</span><span class="delta"><b id="d-eng">—</b> pts vs previous 28 days</span></div>
+      <div class="card kpi"><span class="label">Posts published</span><span class="value" id="k-posts">—</span><span class="delta"><b id="d-posts">—</b> vs previous 28 days</span></div>
+    </div>
+    <div class="charts">
+      <div class="card">
+        <h3>Views by week</h3>
+        <p class="sub">Last 8 weeks, stacked by platform</p>
+        <div class="chart" id="weekly"></div>
+        <ul class="legend" id="legend"></ul>
+      </div>
+      <div class="card">
+        <h3>What's working</h3>
+        <p class="sub">Average views per post by format, last 8 weeks, with engagement rate</p>
+        <div class="fmt" id="formats"></div>
+      </div>
+    </div>
+    <details class="add" id="add-post">
+      <summary>+ Log a post</summary>
+      <form class="f" data-kind="posts" id="form-post">
+        <label>Date posted<input type="date" name="date" id="post-date" required></label>
+        <label>Platform<select name="platform" id="post-platform"></select></label>
+        <label>Format<select name="format" id="post-format"></select></label>
+        <label class="wide">Title or hook<input type="text" name="title" id="post-title" maxlength="140" required placeholder="3 hooks that doubled my watch time"></label>
+        <label>Views<input type="number" name="views" id="post-views" min="0" step="1" required></label>
+        <label>Likes<input type="number" name="likes" id="post-likes" min="0" step="1" value="0"></label>
+        <label>Comments<input type="number" name="comments" id="post-comments" min="0" step="1" value="0"></label>
+        <label>Shares<input type="number" name="shares" id="post-shares" min="0" step="1" value="0"></label>
+        <label>Saves<input type="number" name="saves" id="post-saves" min="0" step="1" value="0"></label>
+        <label>New followers<input type="number" name="follows" id="post-follows" min="0" step="1" value="0"></label>
+        <div class="foot"><button type="submit" class="primary">Save post</button><span class="msg" data-msg="posts" hidden>Saved. Your numbers are updated above.</span></div>
+      </form>
+    </details>
+  </section>
+
+  <section id="pipeline">
+    <div class="sec-head"><h2>Content pipeline</h2><span class="chip" data-sample="ideas" hidden>Sample</span><p>Move each idea along as you make it. Marking one posted opens Log a post with its details filled in.</p></div>
+    <div class="board" id="board"></div>
+    <details class="add" id="add-idea">
+      <summary>+ Add an idea</summary>
+      <form class="f" data-kind="ideas" id="form-idea">
+        <label class="wide">Idea<input type="text" name="title" id="idea-title" maxlength="140" required placeholder="Myth vs fact: the algorithm"></label>
+        <label>Platform<select name="platform" id="idea-platform"></select></label>
+        <label>Format<select name="format" id="idea-format"></select></label>
+        <label>Stage<select name="stage" id="idea-stage"></select></label>
+        <label>Post by<input type="date" name="due" id="idea-due"></label>
+        <div class="foot"><button type="submit" class="primary">Add idea</button><span class="msg" data-msg="ideas" hidden>Added to the board.</span></div>
+      </form>
+    </details>
+  </section>
+
+  <section id="top-posts">
+    <div class="sec-head"><h2>Top posts</h2><span class="chip" data-sample="posts" hidden>Sample</span><p>Your 10 most-viewed posts in the last 8 weeks. Engagement rate is likes, comments, shares and saves divided by views.</p></div>
+    <div class="card tablewrap">
+      <table>
+        <thead><tr><th>Date</th><th>Platform</th><th>Post</th><th class="num">Views</th><th class="num">Eng. rate</th><th class="num">Saves</th><th class="num">Followers</th><th><span hidden>Actions</span></th></tr></thead>
+        <tbody id="posts-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="deals">
+    <div class="sec-head"><h2>Brand deals</h2><span class="chip" data-sample="deals" hidden>Sample</span><p>Track each partnership from pitch to payment.</p></div>
+    <div class="kpis">
+      <div class="card kpi"><span class="label">Paid</span><span class="value" id="dt-paid">—</span></div>
+      <div class="card kpi"><span class="label">Booked, not yet paid</span><span class="value" id="dt-booked">—</span></div>
+      <div class="card kpi"><span class="label">In talks</span><span class="value" id="dt-talks">—</span></div>
+    </div>
+    <div class="card tablewrap">
+      <table>
+        <thead><tr><th>Brand</th><th>Deliverables</th><th class="num">Fee</th><th>Status</th><th>Due</th><th><span hidden>Actions</span></th></tr></thead>
+        <tbody id="deals-body"></tbody>
+      </table>
+    </div>
+    <details class="add" id="add-deal">
+      <summary>+ Add a brand deal</summary>
+      <form class="f" data-kind="deals" id="form-deal">
+        <label>Brand<input type="text" name="brand" id="deal-brand" maxlength="80" required></label>
+        <label class="wide">Deliverables<input type="text" name="deliverable" id="deal-deliverable" maxlength="140" placeholder="1 Reel + 3 stories"></label>
+        <label>Fee ($)<input type="number" name="amount" id="deal-amount" min="0" step="1" required></label>
+        <label>Status<select name="status" id="deal-status"></select></label>
+        <label>Due<input type="date" name="due" id="deal-due"></label>
+        <div class="foot"><button type="submit" class="primary">Add deal</button><span class="msg" data-msg="deals" hidden>Deal added.</span></div>
+      </form>
+    </details>
+  </section>
+
+  <footer>
+    <p>Your data is saved in this browser only. It doesn't sync between devices, and clearing your browser data deletes it, so use Back up data now and then.</p>
+    <p id="storage-warn" class="late" hidden>This browser is blocking storage (a private window, or site data is turned off), so anything you add will be lost when you close the page.</p>
+  </footer>
+</div>
+
+<script>
+'use strict';
+const PLATS = ['TikTok', 'Instagram', 'YouTube', 'LinkedIn'];
+const FORMATS = ['Short video', 'Long video', 'Carousel', 'Photo', 'Story', 'Live'];
+const STAGES = [['idea', 'Idea'], ['scripted', 'Scripted'], ['filmed', 'Filmed'], ['edited', 'Edited'], ['scheduled', 'Scheduled']];
+const DEAL_STATUS = [['pitched', 'Pitched'], ['negotiating', 'Negotiating'], ['contracted', 'Contracted'], ['delivered', 'Delivered'], ['paid', 'Paid']];
+const STAGE_NAME = Object.fromEntries(STAGES), DEAL_NAME = Object.fromEntries(DEAL_STATUS);
+const COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'];
+const KEY = 'creator-hq:v1';
+const DAY = 864e5;
+
+// Sample data, written for this page. Dates are shifted so the latest sample post is always yesterday.
+const SAMPLE = {"posts":[{"id":"s-post-1","date":"2026-10-06","platform":"TikTok","format":"Short video","title":"Day in the life of a full-time creator","views":4211,"likes":132,"comments":11,"shares":16,"saves":23,"follows":17},{"id":"s-post-2","date":"2026-10-07","platform":"TikTok","format":"Short video","title":"3 hooks that doubled my watch time","views":6019,"likes":225,"comments":18,"shares":28,"saves":40,"follows":25},{"id":"s-post-3","date":"2026-10-08","platform":"TikTok","format":"Short video","title":"Stop starting videos with 'Hey guys'","views":16665,"likes":1065,"comments":88,"shares":133,"saves":192,"follows":36},{"id":"s-post-4","date":"2026-10-08","platform":"Instagram","format":"Short video","title":"Behind the scenes of a brand shoot","views":6865,"likes":336,"comments":28,"shares":42,"saves":60,"follows":32},{"id":"s-post-5","date":"2026-10-10","platform":"TikTok","format":"Short video","title":"Day in the life of a full-time creator","views":7495,"likes":399,"comments":33,"shares":49,"saves":72,"follows":27},{"id":"s-post-6","date":"2026-10-11","platform":"TikTok","format":"Short video","title":"Why your Reels flop after 2 seconds","views":10196,"likes":579,"comments":48,"shares":72,"saves":104,"follows":23},{"id":"s-post-7","date":"2026-10-12","platform":"Instagram","format":"Short video","title":"Lighting setup under $100","views":2900,"likes":162,"comments":13,"shares":20,"saves":29,"follows":7},{"id":"s-post-8","date":"2026-10-13","platform":"Instagram","format":"Photo","title":"Lighting setup under $100","views":5645,"likes":226,"comments":18,"shares":28,"saves":40,"follows":26},{"id":"s-post-9","date":"2026-10-15","platform":"YouTube","format":"Long video","title":"How I edit a week of shorts in one day","views":19559,"likes":1123,"comments":93,"shares":140,"saves":202,"follows":206},{"id":"s-post-10","date":"2026-10-18","platform":"Instagram","format":"Carousel","title":"Behind the scenes of a brand shoot","views":2618,"likes":112,"comments":9,"shares":14,"saves":38,"follows":14},{"id":"s-post-11","date":"2026-10-19","platform":"TikTok","format":"Short video","title":"How I plan 30 posts in one sitting","views":11683,"likes":517,"comments":43,"shares":64,"saves":93,"follows":49},{"id":"s-post-12","date":"2026-10-21","platform":"TikTok","format":"Short video","title":"Why your Reels flop after 2 seconds","views":10652,"likes":492,"comments":41,"shares":61,"saves":88,"follows":46},{"id":"s-post-13","date":"2026-10-21","platform":"Instagram","format":"Short video","title":"Carousel: 7 content pillars that work","views":5953,"likes":292,"comments":24,"shares":36,"saves":52,"follows":34},{"id":"s-post-14","date":"2026-10-26","platform":"Instagram","format":"Photo","title":"My Notion content calendar, explained","views":2660,"likes":160,"comments":13,"shares":20,"saves":28,"follows":11},{"id":"s-post-15","date":"2026-10-28","platform":"TikTok","format":"Short video","title":"Stop starting videos with 'Hey guys'","views":9036,"likes":416,"comments":34,"shares":52,"saves":75,"follows":29},{"id":"s-post-16","date":"2026-10-28","platform":"Instagram","format":"Carousel","title":"5 hooks you can steal today","views":8997,"likes":483,"comments":40,"shares":60,"saves":167,"follows":36},{"id":"s-post-17","date":"2026-10-29","platform":"Instagram","format":"Photo","title":"Studio tour: small-space setup","views":1637,"likes":52,"comments":4,"shares":6,"saves":9,"follows":8},{"id":"s-post-18","date":"2026-10-30","platform":"TikTok","format":"Short video","title":"What $0 gear content looks like","views":8483,"likes":397,"comments":33,"shares":49,"saves":71,"follows":38},{"id":"s-post-19","date":"2026-11-01","platform":"Instagram","format":"Photo","title":"Lighting setup under $100","views":3206,"likes":206,"comments":17,"shares":25,"saves":37,"follows":16},{"id":"s-post-20","date":"2026-11-04","platform":"TikTok","format":"Short video","title":"What $0 gear content looks like","views":11837,"likes":424,"comments":35,"shares":53,"saves":76,"follows":33},{"id":"s-post-21","date":"2026-11-05","platform":"TikTok","format":"Short video","title":"POV: batching a week of content in 4 hours","views":38961,"likes":2024,"comments":168,"shares":253,"saves":365,"follows":207},{"id":"s-post-22","date":"2026-11-07","platform":"Instagram","format":"Photo","title":"My Notion content calendar, explained","views":2820,"likes":177,"comments":14,"shares":22,"saves":32,"follows":13},{"id":"s-post-23","date":"2026-11-08","platform":"TikTok","format":"Short video","title":"What $0 gear content looks like","views":23131,"likes":1212,"comments":101,"shares":151,"saves":218,"follows":102},{"id":"s-post-24","date":"2026-11-09","platform":"TikTok","format":"Short video","title":"Reacting to my first ever video","views":20332,"likes":595,"comments":49,"shares":74,"saves":107,"follows":119},{"id":"s-post-25","date":"2026-11-09","platform":"Instagram","format":"Photo","title":"5 hooks you can steal today","views":8856,"likes":532,"comments":44,"shares":66,"saves":96,"follows":46},{"id":"s-post-26","date":"2026-11-09","platform":"YouTube","format":"Long video","title":"My honest first-year creator income","views":6120,"likes":321,"comments":26,"shares":40,"saves":58,"follows":40},{"id":"s-post-27","date":"2026-11-10","platform":"Instagram","format":"Photo","title":"Q&A: how I got my first brand deal","views":2573,"likes":128,"comments":10,"shares":16,"saves":23,"follows":14},{"id":"s-post-28","date":"2026-11-11","platform":"Instagram","format":"Short video","title":"Carousel: 7 content pillars that work","views":8515,"likes":380,"comments":31,"shares":47,"saves":68,"follows":23},{"id":"s-post-29","date":"2026-11-12","platform":"TikTok","format":"Short video","title":"Reacting to my first ever video","views":6283,"likes":208,"comments":17,"shares":26,"saves":37,"follows":14},{"id":"s-post-30","date":"2026-11-13","platform":"Instagram","format":"Photo","title":"Studio tour: small-space setup","views":3431,"likes":209,"comments":17,"shares":26,"saves":37,"follows":7},{"id":"s-post-31","date":"2026-11-17","platform":"Instagram","format":"Photo","title":"Q&A: how I got my first brand deal","views":6773,"likes":304,"comments":25,"shares":38,"saves":54,"follows":24},{"id":"s-post-32","date":"2026-11-18","platform":"TikTok","format":"Short video","title":"Stop starting videos with 'Hey guys'","views":14532,"likes":768,"comments":64,"shares":96,"saves":138,"follows":74},{"id":"s-post-33","date":"2026-11-19","platform":"TikTok","format":"Short video","title":"POV: batching a week of content in 4 hours","views":14526,"likes":662,"comments":55,"shares":82,"saves":119,"follows":72},{"id":"s-post-34","date":"2026-11-21","platform":"TikTok","format":"Short video","title":"How I plan 30 posts in one sitting","views":21376,"likes":766,"comments":63,"shares":95,"saves":138,"follows":69},{"id":"s-post-35","date":"2026-11-23","platform":"Instagram","format":"Short video","title":"My Notion content calendar, explained","views":4548,"likes":279,"comments":23,"shares":34,"saves":50,"follows":12},{"id":"s-post-36","date":"2026-11-25","platform":"TikTok","format":"Short video","title":"Why your Reels flop after 2 seconds","views":23394,"likes":1090,"comments":90,"shares":136,"saves":196,"follows":77},{"id":"s-post-37","date":"2026-11-25","platform":"Instagram","format":"Photo","title":"Before/after: fixing a boring Reel","views":2034,"likes":103,"comments":8,"shares":12,"saves":18,"follows":5},{"id":"s-post-38","date":"2026-11-26","platform":"Instagram","format":"Photo","title":"5 hooks you can steal today","views":1242,"likes":63,"comments":5,"shares":7,"saves":11,"follows":2},{"id":"s-post-39","date":"2026-11-27","platform":"Instagram","format":"Short video","title":"Before/after: fixing a boring Reel","views":5516,"likes":219,"comments":18,"shares":27,"saves":39,"follows":27},{"id":"s-post-40","date":"2026-11-28","platform":"Instagram","format":"Short video","title":"5 hooks you can steal today","views":2901,"likes":185,"comments":15,"shares":23,"saves":33,"follows":11},{"id":"s-post-41","date":"2026-11-29","platform":"TikTok","format":"Short video","title":"The caption trick nobody talks about","views":43103,"likes":2009,"comments":167,"shares":251,"saves":362,"follows":230},{"id":"s-post-42","date":"2026-11-30","platform":"TikTok","format":"Short video","title":"Stop starting videos with 'Hey guys'","views":14740,"likes":892,"comments":74,"shares":111,"saves":161,"follows":72},{"id":"s-post-43","date":"2026-12-01","platform":"TikTok","format":"Short video","title":"The caption trick nobody talks about","views":32820,"likes":1138,"comments":94,"shares":142,"saves":205,"follows":76}],"ideas":[{"id":"s-idea-1","title":"Myth vs fact: the algorithm","platform":"TikTok","format":"Short video","stage":"idea","due":"2026-12-12"},{"id":"s-idea-2","title":"Gear I regret buying","platform":"YouTube","format":"Long video","stage":"idea","due":"2026-12-20"},{"id":"s-idea-3","title":"Holiday content checklist","platform":"Instagram","format":"Carousel","stage":"idea","due":"2026-12-10"},{"id":"s-idea-4","title":"How I write a hook in 5 minutes","platform":"TikTok","format":"Short video","stage":"scripted","due":"2026-12-05"},{"id":"s-idea-5","title":"2026 creator wrapped","platform":"Instagram","format":"Carousel","stage":"scripted","due":"2026-12-08"},{"id":"s-idea-6","title":"Editing a Reel start to finish","platform":"YouTube","format":"Long video","stage":"filmed","due":"2026-12-09"},{"id":"s-idea-7","title":"Desk setup in 30 seconds","platform":"TikTok","format":"Short video","stage":"filmed","due":"2026-12-04"},{"id":"s-idea-8","title":"Brand deal: skincare routine","platform":"Instagram","format":"Short video","stage":"edited","due":"2026-12-03"},{"id":"s-idea-9","title":"3 caption formulas","platform":"TikTok","format":"Short video","stage":"scheduled","due":"2026-12-02"},{"id":"s-idea-10","title":"Studio lighting before/after","platform":"Instagram","format":"Carousel","stage":"scheduled","due":"2026-12-03"}],"deals":[{"id":"s-deal-1","brand":"Lumen Skincare","deliverable":"1 Reel + 3 stories","amount":1800,"status":"delivered","due":"2026-12-03"},{"id":"s-deal-2","brand":"Tandem Mics","deliverable":"YouTube integration (60s)","amount":2500,"status":"contracted","due":"2026-12-15"},{"id":"s-deal-3","brand":"Meadow Oat Co.","deliverable":"2 TikToks","amount":1200,"status":"negotiating","due":"2026-12-20"},{"id":"s-deal-4","brand":"Northfield Planners","deliverable":"Carousel + link in bio","amount":650,"status":"pitched","due":"2027-01-10"},{"id":"s-deal-5","brand":"Cadence Editing App","deliverable":"Affiliate + 1 Short","amount":900,"status":"paid","due":"2026-11-12"},{"id":"s-deal-6","brand":"Fable Coffee","deliverable":"3 TikToks","amount":2100,"status":"paid","due":"2026-10-28"}]};
+
+/* ---------- storage ---------- */
+let storageOk = true;
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    const s = raw ? JSON.parse(raw) : {};
+    return {posts: Array.isArray(s.posts) ? s.posts : [], ideas: Array.isArray(s.ideas) ? s.ideas : [], deals: Array.isArray(s.deals) ? s.deals : []};
+  } catch (e) { storageOk = false; return {posts: [], ideas: [], deals: []}; }
+}
+let state = load();
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); storageOk = true; } catch (e) { storageOk = false; }
+  render();
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+/* ---------- dates & formatting ---------- */
+const pad = (n) => String(n).padStart(2, '0');
+const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const toT = (s) => Date.parse(s + 'T00:00:00Z');
+const fromT = (t) => new Date(t).toISOString().slice(0, 10);
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const day = (s) => { if (!s) return ''; const d = new Date(toT(s)); return MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate(); };
+const dayYear = (s) => (s ? day(s) + ', ' + new Date(toT(s)).getUTCFullYear() : '');
+const int = (v) => Math.round(Number(v) || 0).toLocaleString('en-US');
+const short = (v) => {
+  v = Number(v) || 0; const a = Math.abs(v);
+  if (a >= 1e6) return (v / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M';
+  if (a >= 1e4) return Math.round(v / 1e3) + 'K';
+  if (a >= 1e3) return (v / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+  return int(v);
+};
+const pct = (v, d = 1) => (v * 100).toFixed(d) + '%';
+const money = (v) => '$' + int(v);
+
+function sampleShifted() {
+  const latest = SAMPLE.posts.reduce((m, p) => (p.date > m ? p.date : m), '');
+  const off = toT(todayStr()) - DAY - toT(latest);
+  const shift = (s) => (s ? fromT(toT(s) + off) : s);
+  return {
+    posts: SAMPLE.posts.map((p) => ({...p, date: shift(p.date), sample: true})),
+    ideas: SAMPLE.ideas.map((p) => ({...p, due: shift(p.due), sample: true})),
+    deals: SAMPLE.deals.map((p) => ({...p, due: shift(p.due), sample: true})),
+  };
+}
+
+/* ---------- derived numbers ---------- */
+function view() {
+  const sample = sampleShifted();
+  const use = (k) => (state[k].length ? state[k] : sample[k]);
+  const posts = use('posts').map((p) => {
+    const n = (k) => Number(p[k]) || 0;
+    const interactions = n('likes') + n('comments') + n('shares') + n('saves');
+    return {...p, views: n('views'), saves: n('saves'), follows: n('follows'), interactions, eng: n('views') ? interactions / n('views') : 0};
+  }).sort((a, b) => (a.date < b.date ? 1 : -1));
+  const end = toT(todayStr());
+  const start = end - 27 * DAY, prevStart = start - 28 * DAY;
+  const inRange = (lo, hi) => posts.filter((p) => { const t = toT(p.date); return t >= lo && t <= hi; });
+  const cur = inRange(start, end), prev = inRange(prevStart, start - 1);
+  const sum = (rows, k) => rows.reduce((s, r) => s + r[k], 0);
+  const rate = (rows) => (sum(rows, 'views') ? sum(rows, 'interactions') / sum(rows, 'views') : null);
+  const chg = (a, b) => (b ? (a - b) / b : null);
+  const byPlat = {};
+  cur.forEach((p) => { byPlat[p.platform] = (byPlat[p.platform] || 0) + p.views; });
+  const top = Object.entries(byPlat).sort((a, b) => b[1] - a[1])[0];
+  const er = rate(cur), erPrev = rate(prev);
+  const kpis = {
+    start: fromT(start), end: fromT(end), posts: cur.length, postsChg: cur.length - prev.length,
+    views: sum(cur, 'views'), viewsChg: chg(sum(cur, 'views'), sum(prev, 'views')),
+    follows: sum(cur, 'follows'), followsChg: chg(sum(cur, 'follows'), sum(prev, 'follows')),
+    eng: er, engChg: er != null && erPrev != null ? (er - erPrev) * 100 : null, top: top ? top[0] : null,
+  };
+  const weeks = [];
+  for (let w = 7; w >= 0; w--) {
+    const hi = end - w * 7 * DAY, lo = hi - 6 * DAY;
+    const row = {week: fromT(lo), total: 0, by: {}};
+    inRange(lo, hi).forEach((p) => { row.by[p.platform] = (row.by[p.platform] || 0) + p.views; row.total += p.views; });
+    weeks.push(row);
+  }
+  const last8 = inRange(end - 55 * DAY, end);
+  const g = {};
+  last8.forEach((p) => { const x = g[p.format] || (g[p.format] = {format: p.format, posts: 0, views: 0, inter: 0}); x.posts++; x.views += p.views; x.inter += p.interactions; });
+  const formats = Object.values(g).map((x) => ({...x, avg: x.views / x.posts, eng: x.views ? x.inter / x.views : 0})).sort((a, b) => b.avg - a.avg);
+  const topPosts = last8.slice().sort((a, b) => b.views - a.views).slice(0, 10);
+  const deals = use('deals').map((d) => ({...d, amount: Number(d.amount) || 0})).sort((a, b) => ((a.due || '9999') < (b.due || '9999') ? -1 : 1));
+  const total = (st) => deals.filter((d) => st.includes(d.status)).reduce((s, d) => s + d.amount, 0);
+  const dealTotals = {paid: total(['paid']), booked: total(['contracted', 'delivered']), talks: total(['pitched', 'negotiating'])};
+  const ideas = use('ideas').filter((i) => i.stage !== 'posted').sort((a, b) => ((a.due || '9999') < (b.due || '9999') ? -1 : 1));
+  return {kpis, weeks, formats, topPosts, deals, dealTotals, ideas, isSample: {posts: !state.posts.length, ideas: !state.ideas.length, deals: !state.deals.length}};
+}
+
+/* ---------- rendering ---------- */
+const $ = (id) => document.getElementById(id);
+const setText = (id, t) => { $(id).textContent = t; };
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function setDelta(id, v, fmt) {
+  const e = $(id);
+  e.classList.toggle('good', v != null && v > 0); e.classList.toggle('bad', v != null && v < 0);
+  e.textContent = v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '±') + fmt(Math.abs(v));
+}
+
+let played = false;
+function render() {
+  const v = view(), k = v.kpis;
+  setText('window', day(k.start) + ' – ' + dayYear(k.end));
+  setText('t-posts', String(k.posts)); setText('t-posts-word', k.posts === 1 ? 'post' : 'posts'); setText('t-views', short(k.views)); setText('t-follows', short(k.follows));
+  $('t-top-wrap').hidden = !k.top; setText('t-top', k.top || '');
+  setText('k-views', short(k.views)); setText('k-follows', short(k.follows));
+  setText('k-eng', k.eng == null ? '—' : pct(k.eng)); setText('k-posts', String(k.posts));
+  setDelta('d-views', k.viewsChg, (x) => pct(x, 0)); setDelta('d-follows', k.followsChg, (x) => pct(x, 0));
+  setDelta('d-eng', k.engChg, (x) => x.toFixed(1)); setDelta('d-posts', k.postsChg, String);
+  document.querySelectorAll('[data-sample]').forEach((e) => { e.hidden = !v.isSample[e.dataset.sample]; });
+  $('sample-note').hidden = !(v.isSample.posts || v.isSample.ideas || v.isSample.deals);
+  $('storage-warn').hidden = storageOk;
+  drawWeekly(v.weeks); drawFormats(v.formats); drawBoard(v.ideas); drawPosts(v.topPosts); drawDeals(v.deals);
+  setText('dt-paid', money(v.dealTotals.paid)); setText('dt-booked', money(v.dealTotals.booked)); setText('dt-talks', money(v.dealTotals.talks));
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+function s(tag, attrs, parent) { const e = document.createElementNS(SVG, tag); for (const a in attrs) e.setAttribute(a, attrs[a]); if (parent) parent.append(e); return e; }
+const colorOf = (p, plats) => COLORS[(PLATS.indexOf(p) >= 0 ? PLATS.indexOf(p) : PLATS.length + plats.indexOf(p)) % COLORS.length];
+
+function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); const n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
+
+function drawWeekly(weeks) {
+  const box = $('weekly'), legend = $('legend');
+  box.replaceChildren(); legend.replaceChildren();
+  const plats = [...new Set(weeks.flatMap((w) => Object.keys(w.by)))].sort((a, b) => (PLATS.indexOf(a) + 99 * (PLATS.indexOf(a) < 0)) - (PLATS.indexOf(b) + 99 * (PLATS.indexOf(b) < 0)));
+  if (!weeks.some((w) => w.total > 0)) { box.append(el('p', 'empty', 'No views logged in the last 8 weeks yet.')); return; }
+  const W = Math.max(280, box.clientWidth || 600), H = 230, mb = 24, mt = 8;
+  const max = niceMax(Math.max(...weeks.map((w) => w.total)));
+  const ticks = [0, max / 4, max / 2, (3 * max) / 4, max];
+  const ml = 12 + 7.5 * Math.max(...ticks.map((t) => short(t).length));
+  const y = (val) => H - mb - (val / max) * (H - mb - mt);
+  const band = (W - ml - 4) / weeks.length, bw = band * 0.72;
+  const svg = s('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Stacked bar chart of views per week by platform for the last 8 weeks'}, box);
+  ticks.forEach((t) => {
+    s('line', {x1: ml, x2: W - 4, y1: y(t), y2: y(t), stroke: 'var(--line)', 'stroke-width': 1}, svg);
+    s('text', {x: ml - 6, y: y(t), dy: '0.32em', 'text-anchor': 'end'}, svg).textContent = short(t);
+  });
+  const every = W < 420 ? 2 : 1;
+  const tip = el('div', 'tip'); tip.hidden = true;
+  const animate = !played && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  weeks.forEach((w, i) => {
+    const x = ml + i * band + (band - bw) / 2;
+    if ((weeks.length - 1 - i) % every === 0) s('text', {x: x + bw / 2, y: H - 6, 'text-anchor': 'middle'}, svg).textContent = day(w.week);
+    let acc = 0;
+    plats.forEach((p) => {
+      const val = w.by[p] || 0; if (!val) return;
+      const y0 = y(acc), y1 = y(acc + val); acc += val;
+      const r = s('rect', {x, width: bw, y: animate ? y(0) : y1, height: animate ? 0 : Math.max(0, y0 - y1), fill: colorOf(p, plats), class: 'grow'}, svg);
+      r.style.fill = colorOf(p, plats);
+      if (animate) requestAnimationFrame(() => requestAnimationFrame(() => { r.setAttribute('y', y1); r.setAttribute('height', Math.max(0, y0 - y1)); }));
+      r.addEventListener('pointermove', (ev) => {
+        const b = box.getBoundingClientRect();
+        tip.replaceChildren(el('div', null, p + ': ' + int(val) + ' views'), el('span', null, 'Week of ' + day(w.week) + ' · total ' + int(w.total)));
+        tip.hidden = false;
+        const px = ev.clientX - b.left, py = ev.clientY - b.top;
+        tip.style.left = Math.max(0, Math.min(px + 12, box.clientWidth - tip.offsetWidth)) + 'px';
+        tip.style.top = Math.max(0, py - 52) + 'px';
+      });
+      r.addEventListener('pointerleave', () => { tip.hidden = true; });
+    });
+  });
+  box.append(tip);
+  played = true;
+  plats.forEach((p) => { const li = el('li'); const sw = el('i'); sw.style.background = colorOf(p, plats); li.append(sw, document.createTextNode(p)); legend.append(li); });
+}
+
+function drawFormats(rows) {
+  const box = $('formats'); box.replaceChildren();
+  if (!rows.length) { box.append(el('p', 'empty', 'Log a few posts to compare formats.')); return; }
+  const max = Math.max(...rows.map((r) => r.avg)) || 1;
+  rows.forEach((r) => {
+    const row = el('div', 'fmt-row');
+    const name = el('div', null, r.format); name.append(el('small', null, r.posts + (r.posts === 1 ? ' post' : ' posts')));
+    const track = el('div', 'fmt-track'); const bar = el('div', 'fmt-bar'); bar.style.width = (r.avg / max) * 68 + '%';
+    track.append(bar, el('span', 'fmt-val', short(r.avg) + ' avg · ' + pct(r.eng) + ' eng.'));
+    row.append(name, track); box.append(row);
+  });
+}
+
+function update(kind, id, patch) {
+  const item = state[kind].find((x) => x.id === id); if (!item) return;
+  Object.assign(item, patch); save();
+}
+function remove(kind, id) { state[kind] = state[kind].filter((x) => x.id !== id); save(); }
+
+function drawBoard(ideas) {
+  const board = $('board'); board.replaceChildren();
+  const today = todayStr();
+  STAGES.forEach(([stage, label], si) => {
+    const col = el('div', 'col');
+    const items = ideas.filter((i) => i.stage === stage);
+    const head = el('div', 'col-head'); head.append(el('span', null, label), el('span', null, String(items.length)));
+    const list = el('div', 'col-list');
+    items.forEach((r) => {
+      const card = el('div', 'item');
+      card.append(el('div', 'item-title', r.title), el('div', 'meta', [r.platform, r.format].filter(Boolean).join(' · ')));
+      if (r.due) { const d = el('div', 'meta' + (r.due < today ? ' late' : ''), (r.due < today ? 'Overdue · ' : 'Post by ') + day(r.due)); card.append(d); }
+      const acts = el('div', 'actions');
+      const mk = (text, aria, fn) => {
+        const b = el('button', null, text); b.type = 'button'; b.setAttribute('aria-label', aria);
+        if (r.sample) { b.disabled = true; b.title = 'Sample card. Add your own idea to start your board.'; } else b.addEventListener('click', fn);
+        acts.append(b);
+      };
+      if (si > 0) mk('←', 'Move back to ' + STAGES[si - 1][1], () => update('ideas', r.id, {stage: STAGES[si - 1][0]}));
+      if (si < STAGES.length - 1) mk('→', 'Move to ' + STAGES[si + 1][1], () => update('ideas', r.id, {stage: STAGES[si + 1][0]}));
+      else mk('Posted', 'Mark as posted and log its stats', () => {
+        update('ideas', r.id, {stage: 'posted', posted: todayStr()});
+        $('post-title').value = r.title; $('post-date').value = todayStr();
+        if (PLATS.includes(r.platform)) $('post-platform').value = r.platform;
+        if (FORMATS.includes(r.format)) $('post-format').value = r.format;
+        $('add-post').open = true; $('add-post').scrollIntoView({behavior: 'smooth', block: 'start'});
+        $('post-views').focus({preventScroll: true});
+      });
+      mk('×', 'Delete this idea', () => remove('ideas', r.id));
+      card.append(acts); list.append(card);
+    });
+    col.append(head, list); board.append(col);
+  });
+}
+
+function emptyRow(tbody, cols, text) { const tr = el('tr'); const td = el('td', 'empty', text); td.colSpan = cols; tr.append(td); tbody.append(tr); }
+
+function drawPosts(rows) {
+  const tb = $('posts-body'); tb.replaceChildren();
+  if (!rows.length) { emptyRow(tb, 8, 'No posts in the last 8 weeks yet. Log one above.'); return; }
+  rows.forEach((p) => {
+    const tr = el('tr');
+    const td = (t, c) => { const x = el('td', c, t); tr.append(x); return x; };
+    td(day(p.date)); td(p.platform); td(p.title, 'title'); td(int(p.views), 'num'); td(pct(p.eng), 'num'); td(int(p.saves), 'num'); td(int(p.follows), 'num');
+    const a = td('');
+    if (!p.sample) { const b = el('button', null, '×'); b.type = 'button'; b.setAttribute('aria-label', 'Delete this post'); b.addEventListener('click', () => remove('posts', p.id)); a.append(b); }
+    tb.append(tr);
+  });
+}
+
+function drawDeals(rows) {
+  const tb = $('deals-body'); tb.replaceChildren();
+  if (!rows.length) { emptyRow(tb, 6, 'No deals yet. Add your first one below.'); return; }
+  const today = todayStr();
+  rows.forEach((r) => {
+    const tr = el('tr');
+    const td = (t, c) => { const x = el('td', c, t); tr.append(x); return x; };
+    td(r.brand); td(r.deliverable, 'title'); td(money(r.amount), 'num');
+    const st = td('');
+    if (r.sample) st.append(el('span', 'pill ' + r.status, DEAL_NAME[r.status] || r.status));
+    else {
+      const sel = el('select'); sel.setAttribute('aria-label', 'Status for ' + r.brand);
+      DEAL_STATUS.forEach(([v, l]) => sel.append(new Option(l, v))); sel.value = r.status;
+      sel.addEventListener('change', () => update('deals', r.id, {status: sel.value}));
+      st.append(sel);
+    }
+    td(day(r.due), r.due && r.due < today && r.status !== 'paid' ? 'late' : '');
+    const a = td('');
+    if (!r.sample) { const b = el('button', null, '×'); b.type = 'button'; b.setAttribute('aria-label', 'Delete this deal'); b.addEventListener('click', () => remove('deals', r.id)); a.append(b); }
+    tb.append(tr);
+  });
+}
+
+/* ---------- forms ---------- */
+const fill = (id, opts) => { const s = $(id); opts.forEach((o) => s.append(Array.isArray(o) ? new Option(o[1], o[0]) : new Option(o))); };
+fill('post-platform', PLATS); fill('idea-platform', PLATS); fill('post-format', FORMATS); fill('idea-format', FORMATS);
+fill('idea-stage', STAGES); fill('deal-status', DEAL_STATUS);
+$('post-date').value = todayStr();
+
+document.querySelectorAll('form[data-kind]').forEach((form) => {
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const kind = form.dataset.kind;
+    const row = {id: uid(), created: new Date().toISOString()};
+    new FormData(form).forEach((v, k) => { row[k] = typeof v === 'string' ? v.trim() : v; });
+    ['views', 'likes', 'comments', 'shares', 'saves', 'follows', 'amount'].forEach((k) => { if (k in row) row[k] = Number(row[k]) || 0; });
+    state[kind].push(row);
+    save();
+    form.reset();
+    if (kind === 'posts') $('post-date').value = todayStr();
+    const m = form.querySelector('.msg'); m.hidden = false; setTimeout(() => { m.hidden = true; }, 4000);
+  });
+});
+
+/* ---------- backup ---------- */
+function ioMsg(text, err) { const m = $('io-msg'); m.textContent = text; m.classList.toggle('err', !!err); m.hidden = false; setTimeout(() => { m.hidden = true; }, 6000); }
+$('export').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({app: 'creator-hq', version: 1, exported: new Date().toISOString(), ...state}, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'creator-hq-backup-' + todayStr() + '.json';
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  ioMsg('Backup downloaded.');
+});
+$('import').addEventListener('change', (ev) => {
+  const file = ev.target.files && ev.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const d = JSON.parse(reader.result);
+      if (!d || d.app !== 'creator-hq' || !['posts', 'ideas', 'deals'].every((k) => Array.isArray(d[k]))) throw new Error('bad');
+      state = {posts: d.posts, ideas: d.ideas, deals: d.deals};
+      save();
+      ioMsg('Backup restored: ' + d.posts.length + ' posts, ' + d.ideas.length + ' ideas, ' + d.deals.length + ' deals.');
+    } catch (e) { ioMsg("That file isn't a Creator HQ backup. Choose a file made with Back up data.", true); }
+    ev.target.value = '';
+  };
+  reader.readAsText(file);
+});
+
+/* ---------- start ---------- */
+window.addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); render(); } });
+let rw; window.addEventListener('resize', () => { clearTimeout(rw); rw = setTimeout(() => { played = true; render(); }, 150); });
+render();
+</script>
+</body>
+</html>

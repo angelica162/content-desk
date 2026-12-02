@@ -108,6 +108,13 @@
   .switch button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
   .tag { display: inline-block; font-size: 11px; line-height: 1.5; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; vertical-align: 1px; margin-right: 6px; }
   .acct-name { font-weight: 600; }
+  .sync { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; justify-content: flex-end; }
+  .sync-status { font-size: 13px; color: var(--muted); }
+  .sync-status::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--muted); vertical-align: 1px; }
+  .sync-status.synced::before { background: var(--ok); }
+  .sync-status.saving::before { background: var(--warn); }
+  .sync-status.offline::before { background: var(--bad); }
+  .tools { justify-content: flex-end; }
   .capture { display: flex; flex-wrap: wrap; gap: 8px; }
   .capture input { flex: 1 1 16rem; font-size: 16px; padding: 10px 12px; background: var(--panel); }
   .board-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
@@ -143,6 +150,11 @@
       <p class="note" id="sample-note" hidden>Sections marked Sample show made-up numbers so you can see how this works. Add your first post, idea or brand deal and that section switches to your own data.</p>
     </div>
     <div class="tools">
+      <div class="sync" id="sync" hidden>
+        <span class="sync-status" id="sync-status"></span>
+        <button type="button" id="sign-in-btn" class="primary">Sign in to sync</button>
+        <button type="button" id="sign-out-btn" hidden>Sign out</button>
+      </div>
       <button type="button" id="toggle-stats" aria-pressed="false">Show stats</button>
       <button type="button" id="export">Back up data</button>
       <label class="btn" id="import-label">Restore backup<input type="file" id="import" accept="application/json,.json"></label>
@@ -277,12 +289,24 @@
     </form>
   </dialog>
 
+  <dialog id="signin-dialog" aria-labelledby="signin-title">
+    <form class="f" id="signin-form">
+      <h3 class="wide" id="signin-title">Sign in to sync</h3>
+      <p class="wide meta">We'll email you a sign-in link. Open it on each device you use and your ideas, posts and deals stay in sync. No password needed.</p>
+      <label class="wide">Email<input type="email" id="signin-email" name="email" required autocomplete="email"></label>
+      <div class="foot"><button type="submit" class="primary" id="signin-send">Email me a link</button><button type="button" id="signin-cancel">Cancel</button></div>
+      <p class="wide msg" id="signin-msg" hidden></p>
+    </form>
+  </dialog>
+
   <footer>
-    <p>Your data is saved in this browser only. It doesn't sync between devices, and clearing your browser data deletes it, so use Back up data now and then.</p>
+    <p id="footer-local">Your data is saved in this browser only. Sign in to keep it in sync across your phone and laptop, or use Back up data now and then.</p>
+    <p id="footer-cloud" hidden>You're signed in, so everything you add is saved to your account and syncs to every device where you sign in.</p>
     <p id="storage-warn" class="late" hidden>This browser is blocking storage (a private window, or site data is turned off), so anything you add will be lost when you close the page.</p>
   </footer>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
 <script>
 'use strict';
 const PLATS = ['TikTok', 'Instagram', 'YouTube', 'LinkedIn'];
@@ -325,6 +349,148 @@ function save() {
   render();
 }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+/* ---------- cloud sync (Supabase) ----------
+   The browser copy is a cache. Every change is queued, sent to Supabase when signed in,
+   and the cloud copy is pulled back on load, on focus and when another device changes it. */
+const CLOUD = {url: "https://lhzsdylugopokcfybveb.supabase.co", key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxoenNkeWx1Z29wb2tjZnlidmViIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMTgwNDEsImV4cCI6MjExMTc5NDA0MX0.H1qNWDtPFbV7UW3f3WmczcVPH1g8LZ2qzEOGvaG4n9w"};
+const PENDING_KEY = 'creator-hq:pending';
+const TABLE = 'creator_items';
+const sb = window.supabase && /^https:\/\//.test(CLOUD.url) && !/__/.test(CLOUD.key) ? window.supabase.createClient(CLOUD.url, CLOUD.key) : null;
+let session = null, flushing = false, syncState = 'local', channel = null;
+let pending = (() => { try { return JSON.parse(localStorage.getItem(PENDING_KEY) || '{}') || {}; } catch (e) { return {}; } })();
+const persistPending = () => { try { localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch (e) { /* kept in memory */ } };
+
+function setSync(s) { syncState = s; drawSync(); }
+function queuePut(kind, row) { pending[row.id] = {kind, row}; persistPending(); flushSoon(); }
+function queueDel(id) { pending[id] = {del: true}; persistPending(); flushSoon(); }
+let flushTimer;
+function flushSoon() { clearTimeout(flushTimer); flushTimer = setTimeout(flush, 300); }
+
+async function flush() {
+  if (!sb || !session || flushing) return;
+  const snap = Object.entries(pending);
+  if (!snap.length) { setSync('synced'); return; }
+  flushing = true; setSync('saving');
+  try {
+    const puts = snap.filter(([, p]) => !p.del).map(([id, p]) => ({user_id: session.user.id, id, kind: p.kind, data: p.row, updated_at: new Date().toISOString()}));
+    const dels = snap.filter(([, p]) => p.del).map(([id]) => id);
+    if (puts.length) { const {error} = await sb.from(TABLE).upsert(puts, {onConflict: 'user_id,id'}); if (error) throw error; }
+    if (dels.length) { const {error} = await sb.from(TABLE).delete().in('id', dels); if (error) throw error; }
+    snap.forEach(([id, p]) => { if (pending[id] === p) delete pending[id]; });
+    persistPending();
+    setSync(Object.keys(pending).length ? 'saving' : 'synced');
+    if (Object.keys(pending).length) flushSoon();
+  } catch (e) {
+    setSync('offline');
+  } finally { flushing = false; }
+}
+
+async function fetchAll() {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const {data, error} = await sb.from(TABLE).select('id,kind,data').range(from, from + 999);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 1000) return rows;
+  }
+}
+
+async function pull() {
+  if (!sb || !session) return;
+  try {
+    await flush();
+    const rows = await fetchAll();
+    const next = {posts: [], ideas: [], deals: []};
+    rows.forEach((r) => { if (next[r.kind]) next[r.kind].push({...r.data, id: r.id}); });
+    // Changes still waiting to upload win over the cloud copy.
+    Object.entries(pending).forEach(([id, p]) => {
+      ['posts', 'ideas', 'deals'].forEach((k) => { next[k] = next[k].filter((x) => x.id !== id); });
+      if (!p.del && next[p.kind]) next[p.kind].push(p.row);
+    });
+    state = {posts: withAccount(next.posts), ideas: withAccount(next.ideas), deals: withAccount(next.deals)};
+    save();
+    if (!Object.keys(pending).length) setSync('synced');
+  } catch (e) { setSync('offline'); }
+}
+
+// The first time this browser signs in, anything already saved here is added to the account.
+async function mergeLocalOnce() {
+  const flag = 'creator-hq:merged:' + session.user.id;
+  try { if (localStorage.getItem(flag)) return; } catch (e) { /* merge again next time */ }
+  try {
+    const cloudIds = new Set((await fetchAll()).map((r) => r.id));
+    ['posts', 'ideas', 'deals'].forEach((k) => state[k].forEach((row) => { if (!cloudIds.has(row.id) && !pending[row.id]) pending[row.id] = {kind: k, row}; }));
+    persistPending();
+    await flush();
+    try { localStorage.setItem(flag, '1'); } catch (e) { /* merge again next time */ }
+  } catch (e) { setSync('offline'); }
+}
+
+function subscribe() {
+  if (channel || !sb || !session) return;
+  let t;
+  channel = sb.channel('creator-items')
+    .on('postgres_changes', {event: '*', schema: 'public', table: TABLE, filter: 'user_id=eq.' + session.user.id}, () => { clearTimeout(t); t = setTimeout(pull, 400); })
+    .subscribe();
+}
+
+async function onSession(s) {
+  const was = session && session.user.id;
+  session = s;
+  if (!session) { if (channel) { sb.removeChannel(channel); channel = null; } setSync('local'); return; }
+  if (was === session.user.id) return;
+  setSync('saving');
+  await mergeLocalOnce();
+  await pull();
+  subscribe();
+}
+
+function drawSync() {
+  const box = $('sync'); if (!box) return;
+  box.hidden = !sb;
+  if (!sb) return;
+  const signedIn = !!session;
+  $('sign-in-btn').hidden = signedIn; $('sign-out-btn').hidden = !signedIn;
+  const label = {local: 'Saved on this device only', saving: 'Syncing…', synced: 'Synced', offline: "Offline. Changes will sync when you're back"}[syncState];
+  $('sync-status').textContent = signedIn ? label + ' · ' + (session.user.email || '') : 'Saved on this device only';
+  $('sync-status').className = 'sync-status ' + (signedIn ? syncState : 'local');
+  $('footer-local').hidden = signedIn; $('footer-cloud').hidden = !signedIn;
+}
+
+function cloudInit() {
+  drawSync();
+  if (!sb) return;
+  sb.auth.onAuthStateChange((_event, s) => { setTimeout(() => onSession(s), 0); });
+  sb.auth.getSession().then(({data}) => onSession(data.session));
+  window.addEventListener('online', flush);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(); });
+  setInterval(() => { if (Object.keys(pending).length) flush(); }, 30000);
+
+  $('sign-in-btn').addEventListener('click', () => {
+    $('signin-msg').hidden = true; $('signin-send').disabled = false;
+    const d = $('signin-dialog'); if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+    $('signin-email').focus();
+  });
+  $('signin-cancel').addEventListener('click', () => $('signin-dialog').close());
+  $('signin-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const email = $('signin-email').value.trim(); if (!email) return;
+    const msg = $('signin-msg'); $('signin-send').disabled = true;
+    const {error} = await sb.auth.signInWithOtp({email, options: {emailRedirectTo: location.origin + location.pathname}});
+    msg.hidden = false; msg.classList.toggle('err', !!error);
+    msg.textContent = error ? "That didn't send: " + error.message + ' Try again in a minute.' : 'Check your email for a sign-in link from Supabase. Open it on this device to finish signing in.';
+    if (error) $('signin-send').disabled = false;
+  });
+  $('sign-out-btn').addEventListener('click', async () => {
+    await flush();
+    if (Object.keys(pending).length) { ioMsg("Some changes haven't synced yet. Connect to the internet, then sign out.", true); return; }
+    await sb.auth.signOut();
+    state = {posts: [], ideas: [], deals: []}; pending = {}; persistPending(); save();
+    ioMsg('Signed out. Your data is safe in your account; sign in again to see it.');
+  });
+}
+
 
 /* ---------- dates & formatting ---------- */
 const pad = (n) => String(n).padStart(2, '0');
@@ -547,11 +713,18 @@ function drawFormats(rows) {
   });
 }
 
+function addItem(kind, row) { state[kind].push(row); queuePut(kind, row); save(); }
 function update(kind, id, patch) {
   const item = state[kind].find((x) => x.id === id); if (!item) return;
-  Object.assign(item, patch); save();
+  Object.assign(item, patch); queuePut(kind, item); save();
 }
-function remove(kind, id) { state[kind] = state[kind].filter((x) => x.id !== id); save(); }
+function remove(kind, id) { state[kind] = state[kind].filter((x) => x.id !== id); queueDel(id); save(); }
+function replaceAll(next) {
+  ['posts', 'ideas', 'deals'].forEach((k) => state[k].forEach((r) => { if (!next[k].some((x) => x.id === r.id)) pending[r.id] = {del: true}; }));
+  ['posts', 'ideas', 'deals'].forEach((k) => next[k].forEach((r) => { if (!r.id) r.id = uid(); pending[r.id] = {kind: k, row: r}; }));
+  persistPending(); flushSoon();
+  state = next; save();
+}
 
 const safeLink = (u) => (typeof u === 'string' && /^https?:\/\//i.test(u.trim()) ? u.trim() : '');
 const matches = (r) => !search || [r.title, r.hook, r.notes, r.platform, r.format].some((x) => x && String(x).toLowerCase().includes(search));
@@ -703,8 +876,7 @@ document.querySelectorAll('form[data-kind]').forEach((form) => {
     const row = {id: uid(), created: new Date().toISOString()};
     new FormData(form).forEach((v, k) => { row[k] = typeof v === 'string' ? v.trim() : v; });
     ['views', 'likes', 'comments', 'shares', 'saves', 'follows', 'amount'].forEach((k) => { if (k in row) row[k] = Number(row[k]) || 0; });
-    state[kind].push(row);
-    save();
+    addItem(kind, row);
     const keepAcct = row.account;
     form.reset();
     form.querySelectorAll('[data-account-select]').forEach((s) => { s.value = keepAcct; });
@@ -728,8 +900,7 @@ $('import').addEventListener('change', (ev) => {
     try {
       const d = JSON.parse(reader.result);
       if (!d || d.app !== 'creator-hq' || !['posts', 'ideas', 'deals'].every((k) => Array.isArray(d[k]))) throw new Error('bad');
-      state = {posts: withAccount(d.posts), ideas: withAccount(d.ideas), deals: withAccount(d.deals)};
-      save();
+      replaceAll({posts: withAccount(d.posts), ideas: withAccount(d.ideas), deals: withAccount(d.deals)});
       ioMsg('Backup restored: ' + d.posts.length + ' posts, ' + d.ideas.length + ' ideas, ' + d.deals.length + ' deals.');
     } catch (e) { ioMsg("That file isn't a Creator HQ backup. Choose a file made with Back up data.", true); }
     ev.target.value = '';
@@ -742,8 +913,7 @@ $('quick-idea').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const input = $('quick-title');
   const title = input.value.trim(); if (!title) return;
-  state.ideas.push({id: uid(), created: new Date().toISOString(), title, account: acct === 'all' ? 'personal' : acct, stage: 'idea', platform: '', format: '', due: ''});
-  save();
+  addItem('ideas', {id: uid(), created: new Date().toISOString(), title, account: acct === 'all' ? 'personal' : acct, stage: 'idea', platform: '', format: '', due: ''});
   input.value = ''; input.focus();
 });
 $('detail-idea').addEventListener('click', () => {
@@ -763,7 +933,7 @@ $('idea-form').addEventListener('submit', (ev) => {
   new FormData(ev.target).forEach((v, k) => { row[k] = typeof v === 'string' ? v.trim() : v; });
   if (!row.title) return;
   if (editingId) update('ideas', editingId, row);
-  else { state.ideas.push({id: uid(), created: new Date().toISOString(), ...row}); save(); }
+  else addItem('ideas', {id: uid(), created: new Date().toISOString(), ...row});
   closeIdea();
 });
 $('idea-cancel').addEventListener('click', closeIdea);
@@ -779,6 +949,7 @@ $('idea-dialog').addEventListener('close', () => { const b = $('idea-delete'); b
 window.addEventListener('storage', (e) => { if (e.key === KEY) { state = load(); render(); } });
 let rw; window.addEventListener('resize', () => { clearTimeout(rw); rw = setTimeout(() => { played = true; render(); }, 150); });
 render();
+cloudInit();
 </script>
 </body>
 </html>

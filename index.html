@@ -102,6 +102,12 @@
   .msg { font-size: 13px; color: var(--ok); }
   .msg.err { color: var(--bad); }
   .btn input { display: none; }
+  .switch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .switch { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--panel); gap: 2px; }
+  .switch button { border: 0; border-radius: 999px; padding: 6px 16px; font-size: 14px; background: transparent; color: var(--muted); }
+  .switch button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .tag { display: inline-block; font-size: 11px; line-height: 1.5; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; vertical-align: 1px; margin-right: 6px; }
+  .acct-name { font-weight: 600; }
   footer { color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 16px; }
   @media (prefers-reduced-motion: no-preference) { .grow { transition: height 0.5s cubic-bezier(.2,.7,.2,1), y 0.5s cubic-bezier(.2,.7,.2,1); } }
 </style>
@@ -110,9 +116,9 @@
 <div class="wrap">
   <header class="top">
     <div class="head">
-      <p class="eyebrow">Last 28 days · <span id="window">—</span></p>
+      <p class="eyebrow"><span class="acct-name" id="acct-name">All accounts</span> · Last 28 days · <span id="window">—</span></p>
       <h1>Creator HQ</h1>
-      <p class="take">You published <b id="t-posts">—</b> <span id="t-posts-word">posts</span> that reached <b id="t-views">—</b> views and brought in <b id="t-follows">—</b> new followers.<span id="t-top-wrap"> <b id="t-top">—</b> pulled the most views.</span></p>
+      <p class="take"><span id="t-who">You</span> published <b id="t-posts">—</b> <span id="t-posts-word">posts</span> that reached <b id="t-views">—</b> views and brought in <b id="t-follows">—</b> new followers.<span id="t-top-wrap"> <b id="t-top">—</b> pulled the most views.</span></p>
       <p class="note" id="sample-note" hidden>Sections marked Sample show made-up numbers so you can see how this works. Add your first post, idea or brand deal and that section switches to your own data.</p>
     </div>
     <div class="tools">
@@ -120,6 +126,10 @@
       <label class="btn" id="import-label">Restore backup<input type="file" id="import" accept="application/json,.json"></label>
     </div>
   </header>
+  <div class="switch-row">
+    <span class="label">Account</span>
+    <div class="switch" id="acct-switch" role="group" aria-label="Choose which account to show"></div>
+  </div>
   <p class="msg" id="io-msg" hidden></p>
 
   <section id="performance">
@@ -129,6 +139,16 @@
       <div class="card kpi"><span class="label">New followers</span><span class="value" id="k-follows">—</span><span class="delta"><b id="d-follows">—</b> vs previous 28 days</span></div>
       <div class="card kpi"><span class="label">Engagement rate</span><span class="value" id="k-eng">—</span><span class="delta"><b id="d-eng">—</b> pts vs previous 28 days</span></div>
       <div class="card kpi"><span class="label">Posts published</span><span class="value" id="k-posts">—</span><span class="delta"><b id="d-posts">—</b> vs previous 28 days</span></div>
+    </div>
+    <div class="card" id="compare" hidden>
+      <h3>By account</h3>
+      <p class="sub">Last 28 days, side by side</p>
+      <div class="tablewrap" style="padding:0">
+        <table>
+          <thead><tr><th>Account</th><th class="num">Views</th><th class="num">New followers</th><th class="num">Eng. rate</th><th class="num">Posts</th><th class="num">Top platform</th></tr></thead>
+          <tbody id="compare-body"></tbody>
+        </table>
+      </div>
     </div>
     <div class="charts">
       <div class="card">
@@ -146,6 +166,7 @@
     <details class="add" id="add-post">
       <summary>+ Log a post</summary>
       <form class="f" data-kind="posts" id="form-post">
+        <label>Account<select name="account" id="post-account" data-account-select></select></label>
         <label>Date posted<input type="date" name="date" id="post-date" required></label>
         <label>Platform<select name="platform" id="post-platform"></select></label>
         <label>Format<select name="format" id="post-format"></select></label>
@@ -168,6 +189,7 @@
       <summary>+ Add an idea</summary>
       <form class="f" data-kind="ideas" id="form-idea">
         <label class="wide">Idea<input type="text" name="title" id="idea-title" maxlength="140" required placeholder="Myth vs fact: the algorithm"></label>
+        <label>Account<select name="account" id="idea-account" data-account-select></select></label>
         <label>Platform<select name="platform" id="idea-platform"></select></label>
         <label>Format<select name="format" id="idea-format"></select></label>
         <label>Stage<select name="stage" id="idea-stage"></select></label>
@@ -203,6 +225,7 @@
     <details class="add" id="add-deal">
       <summary>+ Add a brand deal</summary>
       <form class="f" data-kind="deals" id="form-deal">
+        <label>Account<select name="account" id="deal-account" data-account-select></select></label>
         <label>Brand<input type="text" name="brand" id="deal-brand" maxlength="80" required></label>
         <label class="wide">Deliverables<input type="text" name="deliverable" id="deal-deliverable" maxlength="140" placeholder="1 Reel + 3 stories"></label>
         <label>Fee ($)<input type="number" name="amount" id="deal-amount" min="0" step="1" required></label>
@@ -227,22 +250,31 @@ const STAGES = [['idea', 'Idea'], ['scripted', 'Scripted'], ['filmed', 'Filmed']
 const DEAL_STATUS = [['pitched', 'Pitched'], ['negotiating', 'Negotiating'], ['contracted', 'Contracted'], ['delivered', 'Delivered'], ['paid', 'Paid']];
 const STAGE_NAME = Object.fromEntries(STAGES), DEAL_NAME = Object.fromEntries(DEAL_STATUS);
 const COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'];
+const ACCOUNTS = [['personal', 'Personal'], ['contenthall', 'Content Hall']];
+const ACCT_NAME = Object.fromEntries(ACCOUNTS);
 const KEY = 'creator-hq:v1';
+const ACCT_KEY = 'creator-hq:account';
 const DAY = 864e5;
+// Sample rows that belong to Content Hall; every other sample row is Personal.
+const SAMPLE_CH_IDS = new Set(['s-deal-1', 's-deal-4']);
 
 // Sample data, written for this page. Dates are shifted so the latest sample post is always yesterday.
 const SAMPLE = {"posts":[{"id":"s-post-1","date":"2026-10-06","platform":"TikTok","format":"Short video","title":"Day in the life of a full-time creator","views":4211,"likes":132,"comments":11,"shares":16,"saves":23,"follows":17},{"id":"s-post-2","date":"2026-10-07","platform":"TikTok","format":"Short video","title":"3 hooks that doubled my watch time","views":6019,"likes":225,"comments":18,"shares":28,"saves":40,"follows":25},{"id":"s-post-3","date":"2026-10-08","platform":"TikTok","format":"Short video","title":"Stop starting videos with 'Hey guys'","views":16665,"likes":1065,"comments":88,"shares":133,"saves":192,"follows":36},{"id":"s-post-4","date":"2026-10-08","platform":"Instagram","format":"Short video","title":"Behind the scenes of a brand shoot","views":6865,"likes":336,"comments":28,"shares":42,"saves":60,"follows":32},{"id":"s-post-5","date":"2026-10-10","platform":"TikTok","format":"Short video","title":"Day in the life of a full-time creator","views":7495,"likes":399,"comments":33,"shares":49,"saves":72,"follows":27},{"id":"s-post-6","date":"2026-10-11","platform":"TikTok","format":"Short video","title":"Why your Reels flop after 2 seconds","views":10196,"likes":579,"comments":48,"shares":72,"saves":104,"follows":23},{"id":"s-post-7","date":"2026-10-12","platform":"Instagram","format":"Short video","title":"Lighting setup under $100","views":2900,"likes":162,"comments":13,"shares":20,"saves":29,"follows":7},{"id":"s-post-8","date":"2026-10-13","platform":"Instagram","format":"Photo","title":"Lighting setup under $100","views":5645,"likes":226,"comments":18,"shares":28,"saves":40,"follows":26},{"id":"s-post-9","date":"2026-10-15","platform":"YouTube","format":"Long video","title":"How I edit a week of shorts in one day","views":19559,"likes":1123,"comments":93,"shares":140,"saves":202,"follows":206},{"id":"s-post-10","date":"2026-10-18","platform":"Instagram","format":"Carousel","title":"Behind the scenes of a brand shoot","views":2618,"likes":112,"comments":9,"shares":14,"saves":38,"follows":14},{"id":"s-post-11","date":"2026-10-19","platform":"TikTok","format":"Short video","title":"How I plan 30 posts in one sitting","views":11683,"likes":517,"comments":43,"shares":64,"saves":93,"follows":49},{"id":"s-post-12","date":"2026-10-21","platform":"TikTok","format":"Short video","title":"Why your Reels flop after 2 seconds","views":10652,"likes":492,"comments":41,"shares":61,"saves":88,"follows":46},{"id":"s-post-13","date":"2026-10-21","platform":"Instagram","format":"Short video","title":"Carousel: 7 content pillars that work","views":5953,"likes":292,"comments":24,"shares":36,"saves":52,"follows":34},{"id":"s-post-14","date":"2026-10-26","platform":"Instagram","format":"Photo","title":"My Notion content calendar, explained","views":2660,"likes":160,"comments":13,"shares":20,"saves":28,"follows":11},{"id":"s-post-15","date":"2026-10-28","platform":"TikTok","format":"Short video","title":"Stop starting videos with 'Hey guys'","views":9036,"likes":416,"comments":34,"shares":52,"saves":75,"follows":29},{"id":"s-post-16","date":"2026-10-28","platform":"Instagram","format":"Carousel","title":"5 hooks you can steal today","views":8997,"likes":483,"comments":40,"shares":60,"saves":167,"follows":36},{"id":"s-post-17","date":"2026-10-29","platform":"Instagram","format":"Photo","title":"Studio tour: small-space setup","views":1637,"likes":52,"comments":4,"shares":6,"saves":9,"follows":8},{"id":"s-post-18","date":"2026-10-30","platform":"TikTok","format":"Short video","title":"What $0 gear content looks like","views":8483,"likes":397,"comments":33,"shares":49,"saves":71,"follows":38},{"id":"s-post-19","date":"2026-11-01","platform":"Instagram","format":"Photo","title":"Lighting setup under $100","views":3206,"likes":206,"comments":17,"shares":25,"saves":37,"follows":16},{"id":"s-post-20","date":"2026-11-04","platform":"TikTok","format":"Short video","title":"What $0 gear content looks like","views":11837,"likes":424,"comments":35,"shares":53,"saves":76,"follows":33},{"id":"s-post-21","date":"2026-11-05","platform":"TikTok","format":"Short video","title":"POV: batching a week of content in 4 hours","views":38961,"likes":2024,"comments":168,"shares":253,"saves":365,"follows":207},{"id":"s-post-22","date":"2026-11-07","platform":"Instagram","format":"Photo","title":"My Notion content calendar, explained","views":2820,"likes":177,"comments":14,"shares":22,"saves":32,"follows":13},{"id":"s-post-23","date":"2026-11-08","platform":"TikTok","format":"Short video","title":"What $0 gear content looks like","views":23131,"likes":1212,"comments":101,"shares":151,"saves":218,"follows":102},{"id":"s-post-24","date":"2026-11-09","platform":"TikTok","format":"Short video","title":"Reacting to my first ever video","views":20332,"likes":595,"comments":49,"shares":74,"saves":107,"follows":119},{"id":"s-post-25","date":"2026-11-09","platform":"Instagram","format":"Photo","title":"5 hooks you can steal today","views":8856,"likes":532,"comments":44,"shares":66,"saves":96,"follows":46},{"id":"s-post-26","date":"2026-11-09","platform":"YouTube","format":"Long video","title":"My honest first-year creator income","views":6120,"likes":321,"comments":26,"shares":40,"saves":58,"follows":40},{"id":"s-post-27","date":"2026-11-10","platform":"Instagram","format":"Photo","title":"Q&A: how I got my first brand deal","views":2573,"likes":128,"comments":10,"shares":16,"saves":23,"follows":14},{"id":"s-post-28","date":"2026-11-11","platform":"Instagram","format":"Short video","title":"Carousel: 7 content pillars that work","views":8515,"likes":380,"comments":31,"shares":47,"saves":68,"follows":23},{"id":"s-post-29","date":"2026-11-12","platform":"TikTok","format":"Short video","title":"Reacting to my first ever video","views":6283,"likes":208,"comments":17,"shares":26,"saves":37,"follows":14},{"id":"s-post-30","date":"2026-11-13","platform":"Instagram","format":"Photo","title":"Studio tour: small-space setup","views":3431,"likes":209,"comments":17,"shares":26,"saves":37,"follows":7},{"id":"s-post-31","date":"2026-11-17","platform":"Instagram","format":"Photo","title":"Q&A: how I got my first brand deal","views":6773,"likes":304,"comments":25,"shares":38,"saves":54,"follows":24},{"id":"s-post-32","date":"2026-11-18","platform":"TikTok","format":"Short video","title":"Stop starting videos with 'Hey guys'","views":14532,"likes":768,"comments":64,"shares":96,"saves":138,"follows":74},{"id":"s-post-33","date":"2026-11-19","platform":"TikTok","format":"Short video","title":"POV: batching a week of content in 4 hours","views":14526,"likes":662,"comments":55,"shares":82,"saves":119,"follows":72},{"id":"s-post-34","date":"2026-11-21","platform":"TikTok","format":"Short video","title":"How I plan 30 posts in one sitting","views":21376,"likes":766,"comments":63,"shares":95,"saves":138,"follows":69},{"id":"s-post-35","date":"2026-11-23","platform":"Instagram","format":"Short video","title":"My Notion content calendar, explained","views":4548,"likes":279,"comments":23,"shares":34,"saves":50,"follows":12},{"id":"s-post-36","date":"2026-11-25","platform":"TikTok","format":"Short video","title":"Why your Reels flop after 2 seconds","views":23394,"likes":1090,"comments":90,"shares":136,"saves":196,"follows":77},{"id":"s-post-37","date":"2026-11-25","platform":"Instagram","format":"Photo","title":"Before/after: fixing a boring Reel","views":2034,"likes":103,"comments":8,"shares":12,"saves":18,"follows":5},{"id":"s-post-38","date":"2026-11-26","platform":"Instagram","format":"Photo","title":"5 hooks you can steal today","views":1242,"likes":63,"comments":5,"shares":7,"saves":11,"follows":2},{"id":"s-post-39","date":"2026-11-27","platform":"Instagram","format":"Short video","title":"Before/after: fixing a boring Reel","views":5516,"likes":219,"comments":18,"shares":27,"saves":39,"follows":27},{"id":"s-post-40","date":"2026-11-28","platform":"Instagram","format":"Short video","title":"5 hooks you can steal today","views":2901,"likes":185,"comments":15,"shares":23,"saves":33,"follows":11},{"id":"s-post-41","date":"2026-11-29","platform":"TikTok","format":"Short video","title":"The caption trick nobody talks about","views":43103,"likes":2009,"comments":167,"shares":251,"saves":362,"follows":230},{"id":"s-post-42","date":"2026-11-30","platform":"TikTok","format":"Short video","title":"Stop starting videos with 'Hey guys'","views":14740,"likes":892,"comments":74,"shares":111,"saves":161,"follows":72},{"id":"s-post-43","date":"2026-12-01","platform":"TikTok","format":"Short video","title":"The caption trick nobody talks about","views":32820,"likes":1138,"comments":94,"shares":142,"saves":205,"follows":76}],"ideas":[{"id":"s-idea-1","title":"Myth vs fact: the algorithm","platform":"TikTok","format":"Short video","stage":"idea","due":"2026-12-12"},{"id":"s-idea-2","title":"Gear I regret buying","platform":"YouTube","format":"Long video","stage":"idea","due":"2026-12-20"},{"id":"s-idea-3","title":"Holiday content checklist","platform":"Instagram","format":"Carousel","stage":"idea","due":"2026-12-10"},{"id":"s-idea-4","title":"How I write a hook in 5 minutes","platform":"TikTok","format":"Short video","stage":"scripted","due":"2026-12-05"},{"id":"s-idea-5","title":"2026 creator wrapped","platform":"Instagram","format":"Carousel","stage":"scripted","due":"2026-12-08"},{"id":"s-idea-6","title":"Editing a Reel start to finish","platform":"YouTube","format":"Long video","stage":"filmed","due":"2026-12-09"},{"id":"s-idea-7","title":"Desk setup in 30 seconds","platform":"TikTok","format":"Short video","stage":"filmed","due":"2026-12-04"},{"id":"s-idea-8","title":"Brand deal: skincare routine","platform":"Instagram","format":"Short video","stage":"edited","due":"2026-12-03"},{"id":"s-idea-9","title":"3 caption formulas","platform":"TikTok","format":"Short video","stage":"scheduled","due":"2026-12-02"},{"id":"s-idea-10","title":"Studio lighting before/after","platform":"Instagram","format":"Carousel","stage":"scheduled","due":"2026-12-03"}],"deals":[{"id":"s-deal-1","brand":"Lumen Skincare","deliverable":"1 Reel + 3 stories","amount":1800,"status":"delivered","due":"2026-12-03"},{"id":"s-deal-2","brand":"Tandem Mics","deliverable":"YouTube integration (60s)","amount":2500,"status":"contracted","due":"2026-12-15"},{"id":"s-deal-3","brand":"Meadow Oat Co.","deliverable":"2 TikToks","amount":1200,"status":"negotiating","due":"2026-12-20"},{"id":"s-deal-4","brand":"Northfield Planners","deliverable":"Carousel + link in bio","amount":650,"status":"pitched","due":"2027-01-10"},{"id":"s-deal-5","brand":"Cadence Editing App","deliverable":"Affiliate + 1 Short","amount":900,"status":"paid","due":"2026-11-12"},{"id":"s-deal-6","brand":"Fable Coffee","deliverable":"3 TikToks","amount":2100,"status":"paid","due":"2026-10-28"}]};
 
 /* ---------- storage ---------- */
 let storageOk = true;
+// Entries saved before accounts existed belong to Personal.
+const withAccount = (rows) => (Array.isArray(rows) ? rows : []).map((r) => (ACCT_NAME[r.account] ? r : {...r, account: 'personal'}));
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
     const s = raw ? JSON.parse(raw) : {};
-    return {posts: Array.isArray(s.posts) ? s.posts : [], ideas: Array.isArray(s.ideas) ? s.ideas : [], deals: Array.isArray(s.deals) ? s.deals : []};
+    return {posts: withAccount(s.posts), ideas: withAccount(s.ideas), deals: withAccount(s.deals)};
   } catch (e) { storageOk = false; return {posts: [], ideas: [], deals: []}; }
 }
 let state = load();
+let acct = 'all';
+try { const a = localStorage.getItem(ACCT_KEY); if (a === 'all' || ACCT_NAME[a]) acct = a; } catch (e) { /* keep All */ }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); storageOk = true; } catch (e) { storageOk = false; }
   render();
@@ -272,23 +304,16 @@ function sampleShifted() {
   const latest = SAMPLE.posts.reduce((m, p) => (p.date > m ? p.date : m), '');
   const off = toT(todayStr()) - DAY - toT(latest);
   const shift = (s) => (s ? fromT(toT(s) + off) : s);
+  const account = (p) => (p.platform === 'Instagram' || SAMPLE_CH_IDS.has(p.id) ? 'contenthall' : 'personal');
   return {
-    posts: SAMPLE.posts.map((p) => ({...p, date: shift(p.date), sample: true})),
-    ideas: SAMPLE.ideas.map((p) => ({...p, due: shift(p.due), sample: true})),
-    deals: SAMPLE.deals.map((p) => ({...p, due: shift(p.due), sample: true})),
+    posts: SAMPLE.posts.map((p) => ({...p, date: shift(p.date), account: account(p), sample: true})),
+    ideas: SAMPLE.ideas.map((p) => ({...p, due: shift(p.due), account: account(p), sample: true})),
+    deals: SAMPLE.deals.map((p) => ({...p, due: shift(p.due), account: account(p), sample: true})),
   };
 }
 
-/* ---------- derived numbers ---------- */
-function view() {
-  const sample = sampleShifted();
-  const use = (k) => (state[k].length ? state[k] : sample[k]);
-  const posts = use('posts').map((p) => {
-    const n = (k) => Number(p[k]) || 0;
-    const interactions = n('likes') + n('comments') + n('shares') + n('saves');
-    return {...p, views: n('views'), saves: n('saves'), follows: n('follows'), interactions, eng: n('views') ? interactions / n('views') : 0};
-  }).sort((a, b) => (a.date < b.date ? 1 : -1));
-  const end = toT(todayStr());
+// Last-28-day totals for a set of posts, compared with the 28 days before.
+function summarize(posts, end) {
   const start = end - 27 * DAY, prevStart = start - 28 * DAY;
   const inRange = (lo, hi) => posts.filter((p) => { const t = toT(p.date); return t >= lo && t <= hi; });
   const cur = inRange(start, end), prev = inRange(prevStart, start - 1);
@@ -299,12 +324,30 @@ function view() {
   cur.forEach((p) => { byPlat[p.platform] = (byPlat[p.platform] || 0) + p.views; });
   const top = Object.entries(byPlat).sort((a, b) => b[1] - a[1])[0];
   const er = rate(cur), erPrev = rate(prev);
-  const kpis = {
+  return {
     start: fromT(start), end: fromT(end), posts: cur.length, postsChg: cur.length - prev.length,
     views: sum(cur, 'views'), viewsChg: chg(sum(cur, 'views'), sum(prev, 'views')),
     follows: sum(cur, 'follows'), followsChg: chg(sum(cur, 'follows'), sum(prev, 'follows')),
     eng: er, engChg: er != null && erPrev != null ? (er - erPrev) * 100 : null, top: top ? top[0] : null,
   };
+}
+
+/* ---------- derived numbers ---------- */
+function view() {
+  const sample = sampleShifted();
+  const all = (k) => (state[k].length ? state[k] : sample[k]);
+  const mine = (rows) => (acct === 'all' ? rows : rows.filter((r) => r.account === acct));
+  const use = (k) => mine(all(k));
+  const allPosts = all('posts').map((p) => {
+    const n = (k) => Number(p[k]) || 0;
+    const interactions = n('likes') + n('comments') + n('shares') + n('saves');
+    return {...p, views: n('views'), saves: n('saves'), follows: n('follows'), interactions, eng: n('views') ? interactions / n('views') : 0};
+  }).sort((a, b) => (a.date < b.date ? 1 : -1));
+  const posts = mine(allPosts);
+  const end = toT(todayStr());
+  const inRange = (lo, hi) => posts.filter((p) => { const t = toT(p.date); return t >= lo && t <= hi; });
+  const kpis = summarize(posts, end);
+  const compare = ACCOUNTS.map(([id, name]) => ({id, name, ...summarize(allPosts.filter((p) => p.account === id), end)}));
   const weeks = [];
   for (let w = 7; w >= 0; w--) {
     const hi = end - w * 7 * DAY, lo = hi - 6 * DAY;
@@ -321,7 +364,7 @@ function view() {
   const total = (st) => deals.filter((d) => st.includes(d.status)).reduce((s, d) => s + d.amount, 0);
   const dealTotals = {paid: total(['paid']), booked: total(['contracted', 'delivered']), talks: total(['pitched', 'negotiating'])};
   const ideas = use('ideas').filter((i) => i.stage !== 'posted').sort((a, b) => ((a.due || '9999') < (b.due || '9999') ? -1 : 1));
-  return {kpis, weeks, formats, topPosts, deals, dealTotals, ideas, isSample: {posts: !state.posts.length, ideas: !state.ideas.length, deals: !state.deals.length}};
+  return {kpis, compare, weeks, formats, topPosts, deals, dealTotals, ideas, isSample: {posts: !state.posts.length, ideas: !state.ideas.length, deals: !state.deals.length}};
 }
 
 /* ---------- rendering ---------- */
@@ -338,7 +381,13 @@ let played = false;
 function render() {
   const v = view(), k = v.kpis;
   setText('window', day(k.start) + ' – ' + dayYear(k.end));
-  setText('t-posts', String(k.posts)); setText('t-posts-word', k.posts === 1 ? 'post' : 'posts'); setText('t-views', short(k.views)); setText('t-follows', short(k.follows));
+  setText('acct-name', acct === 'all' ? 'All accounts' : ACCT_NAME[acct]);
+  setText('t-who', acct === 'all' ? 'Across both accounts you' : acct === 'personal' ? 'On your personal account you' : 'Content Hall');
+  document.querySelectorAll('#acct-switch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.acct === acct)));
+  $('compare').hidden = acct !== 'all';
+  drawCompare(v.compare);
+  setText('t-posts', String(k.posts)); setText('t-posts-word', k.posts === 1 ? 'post' : 'posts');
+  setText('t-views', short(k.views)); setText('t-follows', short(k.follows));
   $('t-top-wrap').hidden = !k.top; setText('t-top', k.top || '');
   setText('k-views', short(k.views)); setText('k-follows', short(k.follows));
   setText('k-eng', k.eng == null ? '—' : pct(k.eng)); setText('k-posts', String(k.posts));
@@ -349,6 +398,28 @@ function render() {
   $('storage-warn').hidden = storageOk;
   drawWeekly(v.weeks); drawFormats(v.formats); drawBoard(v.ideas); drawPosts(v.topPosts); drawDeals(v.deals);
   setText('dt-paid', money(v.dealTotals.paid)); setText('dt-booked', money(v.dealTotals.booked)); setText('dt-talks', money(v.dealTotals.talks));
+}
+
+function drawCompare(rows) {
+  const tb = $('compare-body'); tb.replaceChildren();
+  rows.forEach((r) => {
+    const tr = el('tr');
+    const td = (t, c) => { const x = el('td', c, t); tr.append(x); return x; };
+    const name = td(''); const b = el('button', null, r.name); b.type = 'button'; b.title = 'Show only ' + r.name;
+    b.addEventListener('click', () => setAccount(r.id)); name.append(b);
+    td(int(r.views), 'num'); td(int(r.follows), 'num'); td(r.eng == null ? '—' : pct(r.eng), 'num'); td(String(r.posts), 'num'); td(r.top || '—', 'num');
+    tb.append(tr);
+  });
+}
+// A small account label, shown on entries only when both accounts are on screen.
+function acctTag(r) { return acct === 'all' && ACCT_NAME[r.account] ? el('span', 'tag', ACCT_NAME[r.account]) : null; }
+
+function setAccount(a) {
+  acct = a;
+  try { localStorage.setItem(ACCT_KEY, a); } catch (e) { /* remembered for this visit only */ }
+  if (a !== 'all') document.querySelectorAll('[data-account-select]').forEach((s) => { s.value = a; });
+  played = false;
+  render();
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -431,7 +502,9 @@ function drawBoard(ideas) {
     const list = el('div', 'col-list');
     items.forEach((r) => {
       const card = el('div', 'item');
-      card.append(el('div', 'item-title', r.title), el('div', 'meta', [r.platform, r.format].filter(Boolean).join(' · ')));
+      const meta = el('div', 'meta'); const tag = acctTag(r); if (tag) meta.append(tag);
+      meta.append(document.createTextNode([r.platform, r.format].filter(Boolean).join(' · ')));
+      card.append(el('div', 'item-title', r.title), meta);
       if (r.due) { const d = el('div', 'meta' + (r.due < today ? ' late' : ''), (r.due < today ? 'Overdue · ' : 'Post by ') + day(r.due)); card.append(d); }
       const acts = el('div', 'actions');
       const mk = (text, aria, fn) => {
@@ -444,6 +517,7 @@ function drawBoard(ideas) {
       else mk('Posted', 'Mark as posted and log its stats', () => {
         update('ideas', r.id, {stage: 'posted', posted: todayStr()});
         $('post-title').value = r.title; $('post-date').value = todayStr();
+        if (ACCT_NAME[r.account]) $('post-account').value = r.account;
         if (PLATS.includes(r.platform)) $('post-platform').value = r.platform;
         if (FORMATS.includes(r.format)) $('post-format').value = r.format;
         $('add-post').open = true; $('add-post').scrollIntoView({behavior: 'smooth', block: 'start'});
@@ -464,7 +538,8 @@ function drawPosts(rows) {
   rows.forEach((p) => {
     const tr = el('tr');
     const td = (t, c) => { const x = el('td', c, t); tr.append(x); return x; };
-    td(day(p.date)); td(p.platform); td(p.title, 'title'); td(int(p.views), 'num'); td(pct(p.eng), 'num'); td(int(p.saves), 'num'); td(int(p.follows), 'num');
+    td(day(p.date)); td(p.platform);
+    const t = td('', 'title'); const tag = acctTag(p); if (tag) t.append(tag); t.append(document.createTextNode(p.title)); td(int(p.views), 'num'); td(pct(p.eng), 'num'); td(int(p.saves), 'num'); td(int(p.follows), 'num');
     const a = td('');
     if (!p.sample) { const b = el('button', null, '×'); b.type = 'button'; b.setAttribute('aria-label', 'Delete this post'); b.addEventListener('click', () => remove('posts', p.id)); a.append(b); }
     tb.append(tr);
@@ -478,7 +553,8 @@ function drawDeals(rows) {
   rows.forEach((r) => {
     const tr = el('tr');
     const td = (t, c) => { const x = el('td', c, t); tr.append(x); return x; };
-    td(r.brand); td(r.deliverable, 'title'); td(money(r.amount), 'num');
+    const b0 = td(''); const tag = acctTag(r); if (tag) b0.append(tag); b0.append(document.createTextNode(r.brand));
+    td(r.deliverable, 'title'); td(money(r.amount), 'num');
     const st = td('');
     if (r.sample) st.append(el('span', 'pill ' + r.status, DEAL_NAME[r.status] || r.status));
     else {
@@ -498,6 +574,12 @@ function drawDeals(rows) {
 const fill = (id, opts) => { const s = $(id); opts.forEach((o) => s.append(Array.isArray(o) ? new Option(o[1], o[0]) : new Option(o))); };
 fill('post-platform', PLATS); fill('idea-platform', PLATS); fill('post-format', FORMATS); fill('idea-format', FORMATS);
 fill('idea-stage', STAGES); fill('deal-status', DEAL_STATUS);
+document.querySelectorAll('[data-account-select]').forEach((s) => { ACCOUNTS.forEach(([v, l]) => s.append(new Option(l, v))); if (acct !== 'all') s.value = acct; });
+[['all', 'All'], ...ACCOUNTS].forEach(([v, l]) => {
+  const b = el('button', null, l); b.type = 'button'; b.dataset.acct = v; b.setAttribute('aria-pressed', 'false');
+  b.addEventListener('click', () => setAccount(v));
+  $('acct-switch').append(b);
+});
 $('post-date').value = todayStr();
 
 document.querySelectorAll('form[data-kind]').forEach((form) => {
@@ -509,7 +591,9 @@ document.querySelectorAll('form[data-kind]').forEach((form) => {
     ['views', 'likes', 'comments', 'shares', 'saves', 'follows', 'amount'].forEach((k) => { if (k in row) row[k] = Number(row[k]) || 0; });
     state[kind].push(row);
     save();
+    const keepAcct = row.account;
     form.reset();
+    form.querySelectorAll('[data-account-select]').forEach((s) => { s.value = keepAcct; });
     if (kind === 'posts') $('post-date').value = todayStr();
     const m = form.querySelector('.msg'); m.hidden = false; setTimeout(() => { m.hidden = true; }, 4000);
   });
@@ -530,7 +614,7 @@ $('import').addEventListener('change', (ev) => {
     try {
       const d = JSON.parse(reader.result);
       if (!d || d.app !== 'creator-hq' || !['posts', 'ideas', 'deals'].every((k) => Array.isArray(d[k]))) throw new Error('bad');
-      state = {posts: d.posts, ideas: d.ideas, deals: d.deals};
+      state = {posts: withAccount(d.posts), ideas: withAccount(d.ideas), deals: withAccount(d.deals)};
       save();
       ioMsg('Backup restored: ' + d.posts.length + ' posts, ' + d.ideas.length + ' ideas, ' + d.deals.length + ' deals.');
     } catch (e) { ioMsg("That file isn't a Creator HQ backup. Choose a file made with Back up data.", true); }

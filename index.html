@@ -121,7 +121,6 @@
   .switch button[aria-pressed="true"] { background: var(--pc, var(--fg)); color: var(--on-pc, var(--bg)); }
   .tag { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 8px; border-radius: 999px; background: var(--pc, var(--muted)); color: var(--on-acct); white-space: nowrap; vertical-align: 1px; margin-right: 6px; }
   .pchip { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 8px; border-radius: 999px; color: var(--chip-fg); background: var(--pc, var(--line)); white-space: nowrap; vertical-align: 1px; margin-right: 6px; }
-  .item.has-acct { box-shadow: inset 3px 0 0 var(--pc); }
   .col { border-top: 3px solid var(--sc, var(--line)); }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--pc); margin-right: 6px; }
   .acct-name { font-weight: 600; }
@@ -799,7 +798,7 @@ function drawBoard(ideas) {
     const head = el('div', 'col-head'); head.append(el('span', null, label), el('span', null, String(items.length)));
     const list = el('div', 'col-list');
     items.forEach((r) => {
-      const card = el('div', 'item'); if (ACCT_COLOR[r.account]) { card.classList.add('has-acct'); card.style.setProperty('--pc', ACCT_COLOR[r.account]); }
+      const card = el('div', 'item');
       const title = el('button', 'item-open', r.title); title.type = 'button';
       title.setAttribute('aria-label', 'Open ' + r.title);
       title.addEventListener('click', () => openIdea(r));

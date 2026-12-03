@@ -326,16 +326,15 @@
             <button type="button" data-style="cartoon" aria-pressed="true">Cartoon</button>
             <button type="button" data-style="sketch" aria-pressed="false">Rough sketch</button>
           </div>
-          <button type="button" id="thumb-canva">Make it in Canva ↗</button>
+          <button type="button" class="primary" id="thumb-sketch">Sketch it</button>
         </div>
         <p class="meta" id="thumb-status" aria-live="polite"></p>
         <div class="thumb-drop" id="thumb-drop" tabindex="0" role="button" aria-label="Add a thumbnail image: paste, drop or choose a file">
           <img id="thumb-img" alt="Thumbnail image" hidden>
-          <span id="thumb-drop-text">Paste your Canva image here (⌘V or Ctrl+V), drop it in, or <u>choose a file</u></span>
+          <span id="thumb-drop-text">Your sketch appears here. You can also paste (⌘V), drop or <u>choose</u> your own image</span>
         </div>
         <input type="file" id="thumb-file" accept="image/*" hidden>
         <div class="thumb-controls"><button type="button" id="thumb-remove" hidden>Remove image</button></div>
-        <label>Canva design link<input type="url" name="canva" id="idea-canva" placeholder="https://www.canva.com/design/…"></label>
       </div>
       <label class="wide">Notes or script<textarea name="notes" id="idea-notes" rows="5" placeholder="Talking points, shot list, caption ideas"></textarea></label>
       <label class="wide">Reference link<input type="url" name="link" id="idea-link" placeholder="https://"></label>
@@ -834,12 +833,10 @@ function drawBoard(ideas) {
       if (meta.childNodes.length && meta.textContent) card.append(meta);
       if (r.due) card.append(el('div', 'meta' + (r.due < today ? ' late' : ''), (r.due < today ? 'Overdue · ' : 'Post by ') + day(r.due)));
       const link = safeLink(r.link);
-      const canva = safeLink(r.canva);
-      if (link || r.notes || canva) {
+      if (link || r.notes) {
         const ex = el('div', 'extras');
         if (r.notes) ex.append(el('span', null, 'Has notes'));
         if (link) { const a = el('a', null, 'Reference ↗'); a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer'; ex.append(a); }
-        if (canva) { const a = el('a', null, 'Canva ↗'); a.href = canva; a.target = '_blank'; a.rel = 'noopener noreferrer'; ex.append(a); }
         card.append(ex);
       }
       const acts = el('div', 'actions');
@@ -879,7 +876,7 @@ function openIdea(r) {
   editingId = r && !r.sample ? r.id : null;
   const src = r || {account: acct === 'all' ? 'personal' : acct, stage: 'idea'};
   setText('idea-dialog-title', r ? (r.sample ? 'Sample idea' : 'Edit idea') : 'New idea');
-  ['title', 'hook', 'thumb', 'notes', 'link', 'canva', 'platform', 'format', 'due'].forEach((k) => { $('idea-' + k).value = src[k] || ''; });
+  ['title', 'hook', 'thumb', 'notes', 'link', 'platform', 'format', 'due'].forEach((k) => { $('idea-' + k).value = src[k] || ''; });
   draftThumb = {style: src.thumbStyle === 'sketch' ? 'sketch' : 'cartoon', img: typeof src.thumbImg === 'string' && src.thumbImg.startsWith('data:image/') ? src.thumbImg : ''};
   showThumb(); thumbStatus('');
   $('idea-account').value = ACCT_NAME[src.account] ? src.account : 'personal';
@@ -1026,25 +1023,21 @@ $('idea-delete').addEventListener('click', () => {
 });
 $('idea-dialog').addEventListener('close', () => { const b = $('idea-delete'); b.dataset.confirm = ''; b.textContent = 'Delete idea'; editingId = null; });
 
-/* ---------- thumbnails (made in Canva, pasted back here) ---------- */
+/* ---------- thumbnails (sketched by Claude through the Supabase "sketch" function, or your own image) ---------- */
 let draftThumb = {style: 'cartoon', img: ''};
 const thumbStatus = (m) => setText('thumb-status', m);
-// Canva design size for each post type.
-function canvaSize(format) {
-  if (['Short video', 'Story', 'Live'].includes(format)) return [1080, 1920];
-  if (['Carousel', 'Photo'].includes(format)) return [1080, 1350];
-  return [1280, 720];
-}
-function thumbPrompt(text, style) {
-  return style === 'sketch'
-    ? 'Rough pencil sketch, loose hand-drawn lines, black and white: ' + text
-    : 'Bold cartoon illustration, flat bright colours, thick outlines: ' + text;
+// Sketch shape for each post type.
+function thumbShape(format) {
+  if (['Short video', 'Story', 'Live'].includes(format)) return 'tall';
+  if (['Carousel', 'Photo'].includes(format)) return 'portrait';
+  return 'wide';
 }
 function showThumb() {
   const has = !!draftThumb.img;
   $('thumb-img').hidden = !has; $('thumb-remove').hidden = !has;
   if (has) $('thumb-img').src = draftThumb.img; else $('thumb-img').removeAttribute('src');
-  $('thumb-drop-text').innerHTML = has ? 'Paste, drop or <u>choose</u> another image to replace it' : 'Paste your Canva image here (⌘V or Ctrl+V), drop it in, or <u>choose a file</u>';
+  $('thumb-drop-text').innerHTML = has ? 'Sketch again, or paste, drop or <u>choose</u> another image to replace it' : 'Your sketch appears here. You can also paste (⌘V), drop or <u>choose</u> your own image';
+  $('thumb-sketch').textContent = has ? 'Sketch again' : 'Sketch it';
   document.querySelectorAll('#thumb-style button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === draftThumb.style)));
 }
 async function shrink(blob, max) {
@@ -1059,16 +1052,40 @@ async function useImage(file) {
   try { draftThumb.img = await shrink(file, 640); showThumb(); thumbStatus('Image added. Press Save to keep it.'); }
   catch (e) { thumbStatus("Couldn't read that image. Try a PNG or JPG."); }
 }
-$('thumb-canva').addEventListener('click', () => {
+// Turn Claude's SVG into a small JPEG so it saves and syncs like any other image.
+function svgToJpeg(svg, max) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const w0 = img.naturalWidth || 640, h0 = img.naturalHeight || 360;
+      const k = Math.min(1, max / Math.max(w0, h0)) * 2;
+      const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => reject(new Error('bad svg'));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+$('thumb-sketch').addEventListener('click', async () => {
   const text = $('idea-thumb').value.trim() || $('idea-title').value.trim();
-  const [w, h] = canvaSize($('idea-format').value);
-  const prompt = text ? thumbPrompt(text, draftThumb.style) : '';
-  // Copy first, while this page still has focus, then open Canva in a new tab.
-  const copied = prompt && navigator.clipboard ? navigator.clipboard.writeText(prompt).then(() => true, () => false) : Promise.resolve(false);
-  window.open('https://www.canva.com/design?create&width=' + w + '&height=' + h + '&units=px', '_blank', 'noopener');
-  copied.then((ok) => thumbStatus(
-    (ok ? 'Description copied. ' : prompt ? 'Copy this into Canva: "' + prompt + '". ' : '') +
-    'In Canva, open Magic Media (left sidebar, under Apps), paste and generate, then add it to the design. Download it as PNG or JPG and drop it below, or copy it and paste here. Paste the design link too so you can reopen it.'));
+  if (!text) { thumbStatus('Describe the thumbnail first.'); return; }
+  if (!sb || !session) { thumbStatus('Sign in first (Sign in to sync, at the top). Sketches use your account.'); return; }
+  const btn = $('thumb-sketch'); btn.disabled = true;
+  thumbStatus('Claude is sketching… this takes about 20 to 40 seconds.');
+  try {
+    const {data, error} = await sb.functions.invoke('sketch', {body: {text, style: draftThumb.style, shape: thumbShape($('idea-format').value)}});
+    if (error) {
+      let msg = '';
+      try { msg = (await error.context.json()).error || ''; } catch (e) { /* no details */ }
+      throw new Error(msg || "Couldn't reach the sketch service. Try again in a minute.");
+    }
+    if (!data || typeof data.svg !== 'string') throw new Error('The sketch came back empty. Try again.');
+    draftThumb.img = await svgToJpeg(data.svg, 640);
+    showThumb(); thumbStatus('Sketch added. Press Save to keep it.');
+  } catch (e) {
+    thumbStatus(e.message === 'bad svg' ? "That sketch didn't come out right. Press Sketch again." : e.message);
+  } finally { btn.disabled = false; }
 });
 $('thumb-drop').addEventListener('click', () => { if (!$('thumb-drop').dataset.off) $('thumb-file').click(); });
 $('thumb-drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('thumb-drop').click(); } });

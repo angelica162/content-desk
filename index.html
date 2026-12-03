@@ -13,25 +13,28 @@
   /* Palette: Vanilla Cream #FFF7E6, Blush Petal #F7C8D3, Rosewood #B46A72,
      Sage Leaf #A8B58A, Misty Sky #A9B7C6, Midnight Lagoon #2D3A47. */
   :root {
-    --bg: #FFF7E6; --panel: #FFFCF5; --fg: #2D3A47; --muted: #66707C; --line: #EADFC9;
-    --accent: #2D3A47; --on-accent: #FFF7E6; --link: #B46A72;
-    --ok: #6E7F4F; --bad: #A4505A; --warn: #A87B3E;
-    /* Platforms: soft palette fills with Midnight text. */
+    --bg: #f6f7f9; --panel: #ffffff; --fg: #17191f; --muted: #5d6472; --line: #dfe2e8;
+    --accent: #17191f; --on-accent: #ffffff; --link: #3d5afe;
+    --ok: #18794e; --bad: #c62828; --warn: #a15c00;
+    /* The palette is only for colour coding. Platforms: soft fills with Midnight text. */
     --c1: #A9B7C6; --c2: #F7C8D3; --c3: #A8B58A; --c4: #E3CFA6; --chip-fg: #2D3A47;
-    /* Accounts: strong palette fills. Personal = Rosewood, Content Hall = Midnight Lagoon. */
+    /* Accounts: strong fills. Personal = Rosewood, Content Hall = Midnight Lagoon. */
     --a1: #B46A72; --a2: #2D3A47; --on-acct: #FFF7E6;
-    --tip: #FFFCF5; --shadow: 0 6px 24px rgba(45, 58, 71, 0.14);
+    /* Stages: Sage Leaf ramp. */
+    --stage: #8E9C6E;
+    --tip: #ffffff; --shadow: 0 6px 24px rgba(20, 24, 40, 0.12);
     --sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --serif: var(--sans);
     --r: 10px; color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #222C36; --panel: #2D3A47; --fg: #FFF7E6; --muted: #A9B7C6; --line: #3E4C5A;
-      --accent: #F7C8D3; --on-accent: #2D3A47; --link: #F7C8D3;
-      --ok: #B9C59C; --bad: #E8A0AA; --warn: #E3C08A;
+      --bg: #101217; --panel: #181b22; --fg: #eceef3; --muted: #9aa1ae; --line: #2b2f39;
+      --accent: #eceef3; --on-accent: #101217; --link: #8c9eff;
+      --ok: #4cc38a; --bad: #ff6b6b; --warn: #f0b44c;
       --a1: #D18A93; --a2: #FFF7E6; --on-acct: #2D3A47;
-      --tip: #2D3A47; --shadow: 0 6px 24px rgba(0, 0, 0, 0.45); color-scheme: dark;
+      --stage: #A8B58A;
+      --tip: #20242d; --shadow: 0 6px 24px rgba(0, 0, 0, 0.5); color-scheme: dark;
     }
   }
   * { box-sizing: border-box; }
@@ -352,7 +355,7 @@ const COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'];
 const PLAT_COLOR = {TikTok: 'var(--c1)', Instagram: 'var(--c2)', YouTube: 'var(--c3)', LinkedIn: 'var(--c4)'};
 const ACCT_COLOR = {personal: 'var(--a1)', contenthall: 'var(--a2)'};
 // Pipeline columns get stronger green as work moves toward posting.
-const STAGE_COLOR = {idea: 'color-mix(in srgb, var(--ok) 20%, var(--line))', scripted: 'color-mix(in srgb, var(--ok) 40%, var(--line))', filmed: 'color-mix(in srgb, var(--ok) 60%, var(--line))', edited: 'color-mix(in srgb, var(--ok) 80%, var(--line))', scheduled: 'var(--ok)'};
+const STAGE_COLOR = {idea: 'color-mix(in srgb, var(--stage) 25%, var(--line))', scripted: 'color-mix(in srgb, var(--stage) 45%, var(--line))', filmed: 'color-mix(in srgb, var(--stage) 65%, var(--line))', edited: 'color-mix(in srgb, var(--stage) 85%, var(--line))', scheduled: 'var(--stage)'};
 const ACCOUNTS = [['personal', 'Personal'], ['contenthall', 'Content Hall']];
 const ACCT_NAME = Object.fromEntries(ACCOUNTS);
 const KEY = 'creator-hq:v1';

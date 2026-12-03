@@ -144,7 +144,10 @@
   .thumb-box label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
   .thumb-box textarea { min-height: 3.5rem; }
   .thumb-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .thumb-preview img { display: block; max-width: 100%; max-height: 280px; border-radius: 8px; border: 1px solid var(--line); }
+  .thumb-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 5.5rem; padding: 12px; border: 1.5px dashed var(--line); border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 13px; text-align: center; cursor: pointer; }
+  .thumb-drop:hover, .thumb-drop.over { border-color: var(--muted); }
+  .thumb-drop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .thumb-drop img { display: block; max-width: 100%; max-height: 280px; border-radius: 8px; }
   .item-thumb { display: block; width: 100%; max-height: 200px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); margin-bottom: 4px; }
   .sync { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; justify-content: flex-end; }
   .sync-status { font-size: 13px; color: var(--muted); }
@@ -323,12 +326,16 @@
             <button type="button" data-style="cartoon" aria-pressed="true">Cartoon</button>
             <button type="button" data-style="sketch" aria-pressed="false">Rough sketch</button>
           </div>
-          <button type="button" id="thumb-gen">Draw it with AI</button>
-          <button type="button" id="thumb-remove" hidden>Remove drawing</button>
+          <button type="button" id="thumb-canva">Make it in Canva ↗</button>
         </div>
-        <div class="thumb-preview" id="thumb-preview" hidden><img id="thumb-img" alt="AI drawing of the thumbnail idea"></div>
         <p class="meta" id="thumb-status" aria-live="polite"></p>
-        <p class="meta">Drawings come from Pollinations, a free AI image service, so your description is sent to it. The free service allows about one drawing a minute.</p>
+        <div class="thumb-drop" id="thumb-drop" tabindex="0" role="button" aria-label="Add a thumbnail image: paste, drop or choose a file">
+          <img id="thumb-img" alt="Thumbnail image" hidden>
+          <span id="thumb-drop-text">Paste your Canva image here (⌘V or Ctrl+V), drop it in, or <u>choose a file</u></span>
+        </div>
+        <input type="file" id="thumb-file" accept="image/*" hidden>
+        <div class="thumb-controls"><button type="button" id="thumb-remove" hidden>Remove image</button></div>
+        <label>Canva design link<input type="url" name="canva" id="idea-canva" placeholder="https://www.canva.com/design/…"></label>
       </div>
       <label class="wide">Notes or script<textarea name="notes" id="idea-notes" rows="5" placeholder="Talking points, shot list, caption ideas"></textarea></label>
       <label class="wide">Reference link<input type="url" name="link" id="idea-link" placeholder="https://"></label>
@@ -827,10 +834,12 @@ function drawBoard(ideas) {
       if (meta.childNodes.length && meta.textContent) card.append(meta);
       if (r.due) card.append(el('div', 'meta' + (r.due < today ? ' late' : ''), (r.due < today ? 'Overdue · ' : 'Post by ') + day(r.due)));
       const link = safeLink(r.link);
-      if (link || r.notes) {
+      const canva = safeLink(r.canva);
+      if (link || r.notes || canva) {
         const ex = el('div', 'extras');
         if (r.notes) ex.append(el('span', null, 'Has notes'));
         if (link) { const a = el('a', null, 'Reference ↗'); a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer'; ex.append(a); }
+        if (canva) { const a = el('a', null, 'Canva ↗'); a.href = canva; a.target = '_blank'; a.rel = 'noopener noreferrer'; ex.append(a); }
         card.append(ex);
       }
       const acts = el('div', 'actions');
@@ -870,7 +879,7 @@ function openIdea(r) {
   editingId = r && !r.sample ? r.id : null;
   const src = r || {account: acct === 'all' ? 'personal' : acct, stage: 'idea'};
   setText('idea-dialog-title', r ? (r.sample ? 'Sample idea' : 'Edit idea') : 'New idea');
-  ['title', 'hook', 'thumb', 'notes', 'link', 'platform', 'format', 'due'].forEach((k) => { $('idea-' + k).value = src[k] || ''; });
+  ['title', 'hook', 'thumb', 'notes', 'link', 'canva', 'platform', 'format', 'due'].forEach((k) => { $('idea-' + k).value = src[k] || ''; });
   draftThumb = {style: src.thumbStyle === 'sketch' ? 'sketch' : 'cartoon', img: typeof src.thumbImg === 'string' && src.thumbImg.startsWith('data:image/') ? src.thumbImg : ''};
   showThumb(); thumbStatus('');
   $('idea-account').value = ACCT_NAME[src.account] ? src.account : 'personal';
@@ -879,6 +888,7 @@ function openIdea(r) {
   f.querySelectorAll('input, textarea, select').forEach((x) => { x.disabled = readOnly; });
   f.querySelector('[type=submit]').hidden = readOnly;
   f.querySelectorAll('.thumb-box button').forEach((b) => { b.disabled = readOnly; });
+  $('thumb-drop').dataset.off = readOnly ? '1' : '';
   $('idea-delete').hidden = !editingId;
   const d = $('idea-dialog');
   if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
@@ -1016,72 +1026,61 @@ $('idea-delete').addEventListener('click', () => {
 });
 $('idea-dialog').addEventListener('close', () => { const b = $('idea-delete'); b.dataset.confirm = ''; b.textContent = 'Delete idea'; editingId = null; });
 
-/* ---------- thumbnail drawings ---------- */
+/* ---------- thumbnails (made in Canva, pasted back here) ---------- */
 let draftThumb = {style: 'cartoon', img: ''};
 const thumbStatus = (m) => setText('thumb-status', m);
-function thumbSize(format) {
-  if (['Short video', 'Story', 'Live'].includes(format)) return [360, 640];
-  if (['Carousel', 'Photo'].includes(format)) return [512, 640];
-  return [640, 360];
+// Canva design size for each post type.
+function canvaSize(format) {
+  if (['Short video', 'Story', 'Live'].includes(format)) return [1080, 1920];
+  if (['Carousel', 'Photo'].includes(format)) return [1080, 1350];
+  return [1280, 720];
 }
 function thumbPrompt(text, style) {
   return style === 'sketch'
-    ? 'Rough pencil sketch storyboard of a social media video thumbnail: ' + text + '. Loose hand-drawn lines, black and white, simple shapes, no text'
-    : 'Bold cartoon illustration for a social media video thumbnail: ' + text + '. Flat bright colors, thick outlines, expressive faces, simple background, no text';
+    ? 'Rough pencil sketch, loose hand-drawn lines, black and white: ' + text
+    : 'Bold cartoon illustration, flat bright colours, thick outlines: ' + text;
 }
 function showThumb() {
   const has = !!draftThumb.img;
-  $('thumb-preview').hidden = !has; $('thumb-remove').hidden = !has;
+  $('thumb-img').hidden = !has; $('thumb-remove').hidden = !has;
   if (has) $('thumb-img').src = draftThumb.img; else $('thumb-img').removeAttribute('src');
-  $('thumb-gen').textContent = has ? 'Draw another' : 'Draw it with AI';
+  $('thumb-drop-text').innerHTML = has ? 'Paste, drop or <u>choose</u> another image to replace it' : 'Paste your Canva image here (⌘V or Ctrl+V), drop it in, or <u>choose a file</u>';
   document.querySelectorAll('#thumb-style button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === draftThumb.style)));
 }
 async function shrink(blob, max) {
   const bmp = await createImageBitmap(blob);
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.72);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.78);
 }
-const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-async function fetchDrawing(url) {
-  const res = await fetch(url);
-  if (res.ok && (res.headers.get('content-type') || '').startsWith('image/')) return res.blob();
-  let msg = '';
-  try { const j = await res.json(); msg = (j.error && j.error.message) || j.message || ''; } catch (e) { /* not JSON */ }
-  const err = new Error(msg || 'HTTP ' + res.status);
-  err.limit = res.status === 402 || res.status === 429 || /limit/i.test(msg);
-  throw err;
+async function useImage(file) {
+  if (!file || !/^image\//.test(file.type) || $('thumb-drop').dataset.off) return;
+  try { draftThumb.img = await shrink(file, 640); showThumb(); thumbStatus('Image added. Press Save to keep it.'); }
+  catch (e) { thumbStatus("Couldn't read that image. Try a PNG or JPG."); }
 }
-async function drawThumb() {
+$('thumb-canva').addEventListener('click', () => {
   const text = $('idea-thumb').value.trim() || $('idea-title').value.trim();
-  if (!text) { thumbStatus('Describe the thumbnail first.'); return; }
-  const [w, h] = thumbSize($('idea-format').value);
-  const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(thumbPrompt(text, draftThumb.style)) + '?width=' + w + '&height=' + h + '&nologo=true&seed=' + Math.floor(Math.random() * 1e6);
-  const btn = $('thumb-gen'); btn.disabled = true;
-  try {
-    for (let attempt = 0; ; attempt++) {
-      thumbStatus('Drawing… this usually takes 10 to 30 seconds.');
-      try {
-        draftThumb.img = await shrink(await fetchDrawing(url), 400);
-        showThumb(); thumbStatus('');
-        return;
-      } catch (e) {
-        if (attempt >= 1) throw e;
-        // One automatic retry: after the free service's cooldown, or shortly after a hiccup.
-        const wait = e.limit ? 50 : 5;
-        for (let s = wait; s > 0; s--) {
-          thumbStatus(e.limit ? 'The free drawing service allows one drawing a minute. Trying again in ' + s + 's…' : 'That didn\'t work. Trying again in ' + s + 's…');
-          await pause(1000);
-          if (!$('idea-dialog').open) return;
-        }
-      }
-    }
-  } catch (e) {
-    thumbStatus(e.limit ? 'The free drawing service is busy. Wait a minute, then press Draw it with AI again.' : "Couldn't draw that right now (" + e.message + '). Try again in a minute.');
-  } finally { btn.disabled = false; }
-}
-$('thumb-gen').addEventListener('click', drawThumb);
+  const [w, h] = canvaSize($('idea-format').value);
+  const prompt = text ? thumbPrompt(text, draftThumb.style) : '';
+  // Copy first, while this page still has focus, then open Canva in a new tab.
+  const copied = prompt && navigator.clipboard ? navigator.clipboard.writeText(prompt).then(() => true, () => false) : Promise.resolve(false);
+  window.open('https://www.canva.com/design?create&width=' + w + '&height=' + h + '&units=px', '_blank', 'noopener');
+  copied.then((ok) => thumbStatus(
+    (ok ? 'Description copied. ' : prompt ? 'Copy this into Canva: "' + prompt + '". ' : '') +
+    'In Canva, open Magic Media (left sidebar, under Apps), paste and generate, then add it to the design. Download it as PNG or JPG and drop it below, or copy it and paste here. Paste the design link too so you can reopen it.'));
+});
+$('thumb-drop').addEventListener('click', () => { if (!$('thumb-drop').dataset.off) $('thumb-file').click(); });
+$('thumb-drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('thumb-drop').click(); } });
+$('thumb-file').addEventListener('change', (e) => { useImage(e.target.files[0]); e.target.value = ''; });
+['dragenter', 'dragover'].forEach((t) => $('thumb-drop').addEventListener(t, (e) => { e.preventDefault(); $('thumb-drop').classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => $('thumb-drop').addEventListener(t, () => $('thumb-drop').classList.remove('over')));
+$('thumb-drop').addEventListener('drop', (e) => { e.preventDefault(); useImage(e.dataTransfer.files[0]); });
+// Pasting an image anywhere in the idea editor adds it; pasted text still goes into the field as normal.
+$('idea-dialog').addEventListener('paste', (e) => {
+  const item = [...(e.clipboardData ? e.clipboardData.items : [])].find((x) => x.kind === 'file' && /^image\//.test(x.type));
+  if (item) { e.preventDefault(); useImage(item.getAsFile()); }
+});
 $('thumb-remove').addEventListener('click', () => { draftThumb.img = ''; showThumb(); thumbStatus(''); });
 document.querySelectorAll('#thumb-style button').forEach((b) => b.addEventListener('click', () => { draftThumb.style = b.dataset.style; showThumb(); }));
 

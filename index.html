@@ -128,6 +128,8 @@
   /* Tags stay quiet: a small colour dot and muted text, so the video title reads first. */
   .tag, .pchip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--muted); white-space: nowrap; margin-right: 10px; }
   .tag::before, .pchip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--pc, var(--muted)); flex: none; }
+  /* Post type: a quiet oval tag, neutral so it does not compete with the title. */
+  .fchip { display: inline-block; font-size: 11.5px; font-weight: 500; line-height: 1.5; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); white-space: nowrap; }
   .col { border-top: 3px solid var(--sc, var(--line)); }
   /* Depth: panels and idea cards sit above the page with a soft drop; cards lift on hover. */
   .card, details.add, .col, .board-tools input, .seg, button:not(.item-open), .btn { box-shadow: var(--drop); }
@@ -821,7 +823,7 @@ function drawBoard(ideas) {
       if (r.hook) card.append(el('div', 'hook', r.hook));
       const meta = el('div', 'meta'); const tag = acctTag(r); if (tag) meta.append(tag);
       const pc = platChip(r.platform); if (pc) meta.append(pc);
-      if (r.format) meta.append(document.createTextNode(r.format));
+      if (r.format) meta.append(el('span', 'fchip', r.format));
       if (meta.childNodes.length && meta.textContent) card.append(meta);
       if (r.due) card.append(el('div', 'meta' + (r.due < today ? ' late' : ''), (r.due < today ? 'Overdue · ' : 'Post by ') + day(r.due)));
       const link = safeLink(r.link);

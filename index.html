@@ -192,6 +192,52 @@
   dialog h3 { font-size: 1.15rem; }
   textarea { font: inherit; font-size: 15px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 9px; width: 100%; resize: vertical; min-height: 7rem; }
   .danger { color: var(--bad); margin-left: auto; }
+  /* Calendar view: month grid, Monday first. Below 700px it becomes a list of the days that have something on. */
+  .cal { display: grid; grid-template-columns: minmax(0, 1fr) 15rem; gap: 12px; align-items: start; }
+  .cal-main { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; box-shadow: var(--drop); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .cal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .cal-head h3 { font-size: 1.1rem; font-weight: 600; min-width: 9.5rem; text-align: center; }
+  .cal-head #cal-prev, .cal-head #cal-next { width: 2.2rem; padding-inline: 0; font-size: 18px; line-height: 1; }
+  .cal-head .meta { margin-left: auto; }
+  .cal-hint { font-size: 12.5px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .cal-wd { font-size: 12px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; padding: 0 6px 2px; }
+  .cal-day { min-height: 6.75rem; border-radius: 8px; background: var(--tray); padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0; cursor: pointer; }
+  .cal-day:hover { background: color-mix(in srgb, var(--fg) 5%, var(--tray)); }
+  .cal-day.out { opacity: 0.5; }
+  .cal-date { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.6; }
+  .cal-day.today .cal-num { background: var(--fg); color: var(--bg); border-radius: 999px; padding: 1px 7px; font-weight: 600; }
+  .cal-wd-inline { display: none; }
+  .cal-list { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .cal-entry { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; box-shadow: var(--drop); display: flex; flex-direction: column; gap: 1px; min-width: 0; cursor: default; }
+  .cal-entry.draggable { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .cal-open { all: unset; cursor: pointer; font-weight: 600; font-size: 13px; line-height: 1.25; color: var(--fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .cal .cal-open, .cal .cal-open:hover { box-shadow: none; border: 0; }
+  .cal-open:hover { text-decoration: underline; }
+  .cal-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+  .cal-stage { font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-stage::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--sc, var(--stage)); flex: none; }
+  .cal-entry.late .cal-stage { color: var(--bad); }
+  .cal-entry.done { background: transparent; box-shadow: none; border-style: dashed; }
+  .cal-entry.done .cal-open { color: var(--muted); font-weight: 500; }
+  .cal-side { background: var(--tray); border-radius: var(--r); padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 80vh; overflow: auto; }
+  .cal-side > .meta { font-size: 12.5px; }
+  .cal-day.drop-target, .cal-side.drop-target { outline: 2px dashed var(--muted); outline-offset: -2px; background: color-mix(in srgb, var(--stage) 16%, var(--tray)); }
+  .drag-source { opacity: 0.35; }
+  .toast.moved { background: var(--fg); color: var(--bg); }
+  .cal-none { display: none; }
+  @media (max-width: 900px) { .cal { grid-template-columns: minmax(0, 1fr); } .cal-side { max-height: none; } }
+  @media (max-width: 700px) {
+    .cal-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .cal-wd, .cal-day.out, .cal-day.empty:not(.today), .cal-hint { display: none; }
+    .cal-day { min-height: 0; flex-direction: row; align-items: flex-start; gap: 10px; padding: 8px; }
+    .cal-date { flex: none; width: 3.6rem; }
+    .cal-wd-inline { display: inline; }
+    .cal-day .cal-list { flex: 1; }
+    .cal-open { font-size: 14px; }
+    .cal-none { display: block; }
+    .cal-head .meta { margin-left: 0; flex-basis: 100%; }
+  }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   footer { color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 16px; }
   @media (prefers-reduced-motion: no-preference) { .grow { transition: height 0.5s cubic-bezier(.2,.7,.2,1), y 0.5s cubic-bezier(.2,.7,.2,1); } }
@@ -234,11 +280,34 @@
       <button type="button" id="detail-idea">Add with details</button>
     </form>
     <div class="board-tools">
+      <div class="switch" id="view-switch" role="group" aria-label="Choose how to see your pipeline">
+        <button type="button" data-view="board" aria-pressed="true">Board</button>
+        <button type="button" data-view="calendar" aria-pressed="false">Calendar</button>
+      </div>
       <label class="sr" for="idea-search">Search ideas</label>
       <input type="search" id="idea-search" placeholder="Search ideas, hooks and notes" autocomplete="off">
       <span class="meta" id="search-count"></span>
     </div>
     <div class="board" id="board"></div>
+    <div class="cal" id="cal" hidden>
+      <div class="cal-main">
+        <div class="cal-head">
+          <button type="button" id="cal-prev" aria-label="Previous month">‹</button>
+          <h3 id="cal-month" aria-live="polite"></h3>
+          <button type="button" id="cal-next" aria-label="Next month">›</button>
+          <button type="button" id="cal-today">Today</button>
+          <span class="meta" id="cal-sum"></span>
+        </div>
+        <p class="meta cal-hint">Drag a video to another day to change its post date. Click an empty day to plan a new one.</p>
+        <div class="cal-grid" id="cal-grid"></div>
+        <p class="meta cal-none" id="cal-none" hidden>Nothing has a post date this month.</p>
+      </div>
+      <div class="cal-side" id="cal-undated">
+        <div class="col-head"><span>No post date yet</span><span id="cal-undated-count">0</span></div>
+        <p class="meta">Drag one onto a day to schedule it.</p>
+        <div class="cal-list" id="cal-undated-list"></div>
+      </div>
+    </div>
     <details class="add" id="posted">
       <summary>Posted (<span id="posted-count">0</span>)</summary>
       <ul class="posted-list" id="posted-list"></ul>
@@ -703,7 +772,7 @@ function render() {
   document.querySelectorAll('[data-sample]').forEach((e) => { e.hidden = !v.isSample[e.dataset.sample]; });
   $('sample-note').hidden = !(v.isSample.posts || v.isSample.ideas || v.isSample.deals);
   $('storage-warn').hidden = storageOk;
-  drawWeekly(v.weeks); drawFormats(v.formats); drawBoard(v.ideas); drawPosts(v.topPosts); drawDeals(v.deals);
+  drawWeekly(v.weeks); drawFormats(v.formats); drawBoard(v.ideas); drawCalendar(v.ideas, v.posted); drawPosts(v.topPosts); drawDeals(v.deals);
   setText('dt-paid', money(v.dealTotals.paid)); setText('dt-booked', money(v.dealTotals.booked)); setText('dt-talks', money(v.dealTotals.talks));
 }
 
@@ -872,6 +941,93 @@ function drawBoard(ideas) {
   });
 }
 
+/* ---------- calendar view ----------
+   Videos sit on their "Post by" day; posted videos sit on the day they went out.
+   Drag a video to another day (or to "No post date yet") to change its date. */
+const VIEW_KEY = 'creator-hq:view';
+let pipeView = (() => { try { return localStorage.getItem(VIEW_KEY) === 'calendar' ? 'calendar' : 'board'; } catch (e) { return 'board'; } })();
+let calMonth = '';
+const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const STAGE_ORDER = Object.fromEntries(STAGES.map(([k], i) => [k, i]));
+
+function calEntry(r, done, today) {
+  const late = !done && r.due && r.due < today;
+  const e = el('div', 'cal-entry' + (done ? ' done' : '') + (late ? ' late' : ''));
+  e.dataset.id = r.id; e.style.setProperty('--sc', done ? 'var(--ok)' : STAGE_COLOR[r.stage] || 'var(--stage)');
+  if (r.sample) e.title = 'Sample card. Save your own idea to start your calendar.'; else if (!done) e.classList.add('draggable');
+  const b = el('button', 'cal-open', (done ? '✓ ' : '') + r.title); b.type = 'button';
+  b.setAttribute('aria-label', 'Open ' + r.title); b.addEventListener('click', () => openIdea(r));
+  const bits = [done ? 'Posted' : late ? 'Overdue · ' + STAGE_NAME[r.stage] : STAGE_NAME[r.stage] || 'Idea'];
+  if (r.platform) bits.push(r.platform);
+  if (acct === 'all' && ACCT_NAME[r.account]) bits.push(ACCT_NAME[r.account]);
+  e.append(b, el('span', 'cal-stage', bits.join(' · ')));
+  return e;
+}
+
+function drawCalendar(ideas, posted) {
+  const onCal = pipeView === 'calendar';
+  $('board').hidden = onCal; $('cal').hidden = !onCal;
+  document.querySelectorAll('#view-switch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === pipeView)));
+  if (!onCal) return;
+  const today = todayStr();
+  if (!calMonth) calMonth = today.slice(0, 7);
+  const [y, m] = calMonth.split('-').map(Number);
+  setText('cal-month', FULL_MONTHS[m - 1] + ' ' + y);
+  const first = Date.UTC(y, m - 1, 1);
+  const lead = (new Date(first).getUTCDay() + 6) % 7;
+  const cells = Math.ceil((lead + new Date(Date.UTC(y, m, 0)).getUTCDate()) / 7) * 7;
+
+  const byDay = {};
+  const put = (d, r, done) => { (byDay[d] = byDay[d] || []).push({r, done}); };
+  const open = ideas.filter(matches), gone = posted.filter(matches);
+  open.forEach((r) => { if (r.due) put(r.due, r, false); });
+  gone.forEach((r) => { const d = r.posted || r.due; if (d) put(d, r, true); });
+
+  const grid = $('cal-grid'); grid.replaceChildren();
+  WEEKDAYS.forEach((w) => grid.append(el('div', 'cal-wd', w)));
+  let due = 0, out = 0;
+  for (let i = 0; i < cells; i++) {
+    const ds = fromT(first + (i - lead) * DAY), inMonth = ds.slice(0, 7) === calMonth;
+    const list = (byDay[ds] || []).sort((a, b) => (a.done - b.done) || (STAGE_ORDER[b.r.stage] - STAGE_ORDER[a.r.stage]));
+    if (inMonth) list.forEach((x) => { if (x.done) out++; else due++; });
+    const cell = el('div', 'cal-day' + (inMonth ? '' : ' out') + (ds === today ? ' today' : '') + (list.length ? '' : ' empty'));
+    cell.dataset.date = ds; cell.title = 'Plan a video for ' + day(ds);
+    const head = el('div', 'cal-date');
+    head.append(el('span', 'cal-wd-inline', WEEKDAYS[i % 7] + ' '), el('span', 'cal-num', String(Number(ds.slice(8)))));
+    const box = el('div', 'cal-list'); list.forEach((x) => box.append(calEntry(x.r, x.done, today)));
+    cell.append(head, box); grid.append(cell);
+  }
+  const sum = [];
+  if (due) sum.push(due + (due === 1 ? ' video' : ' videos') + ' to post');
+  if (out) sum.push(out + ' posted');
+  setText('cal-sum', sum.join(' · '));
+  $('cal-none').hidden = !!(due + out);
+
+  const undated = open.filter((r) => !r.due).sort((a, b) => STAGE_ORDER[b.stage] - STAGE_ORDER[a.stage]);
+  setText('cal-undated-count', String(undated.length));
+  const ul = $('cal-undated-list'); ul.replaceChildren();
+  undated.forEach((r) => ul.append(calEntry(r, false, today)));
+}
+function shiftMonth(n) {
+  const [y, m] = calMonth.split('-').map(Number);
+  calMonth = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); render();
+}
+$('cal-prev').addEventListener('click', () => shiftMonth(-1));
+$('cal-next').addEventListener('click', () => shiftMonth(1));
+$('cal-today').addEventListener('click', () => { calMonth = todayStr().slice(0, 7); render(); });
+document.querySelectorAll('#view-switch button').forEach((b) => b.addEventListener('click', () => {
+  pipeView = b.dataset.view;
+  try { localStorage.setItem(VIEW_KEY, pipeView); } catch (e) { /* remembered for this visit only */ }
+  render();
+}));
+// Clicking an empty part of a day starts a new idea with that post date.
+$('cal-grid').addEventListener('click', (e) => {
+  if (drag.justDropped || e.target.closest('.cal-entry')) return;
+  const cell = e.target.closest('.cal-day'); if (!cell) return;
+  openIdea(null); $('idea-due').value = cell.dataset.date;
+});
+
 /* ---------- success sounds and haptics ----------
    Sounds are synthesised (no audio files) and quiet; they mix with music and follow the phone's silent switch where the browser allows.
    Haptics: the Vibration API on Android; on iPhone (Safari has no vibration API) a hidden native switch gives a light tap on iOS 18+. */
@@ -981,7 +1137,7 @@ function celebrate(kind, x, y) {
 
 /* ---------- drag cards between stages ----------
    Mouse: press and drag. Touch: press and hold for a moment, then drag (a quick swipe still scrolls). */
-const drag = {card: null, ghost: null, id: '', from: '', over: null, x0: 0, y0: 0, dx: 0, dy: 0, active: false, timer: 0, pointer: null, justDropped: false};
+const drag = {card: null, ghost: null, mode: 'stage', id: '', from: '', over: null, x0: 0, y0: 0, dx: 0, dy: 0, active: false, timer: 0, pointer: null, justDropped: false};
 function dragStart() {
   const c = drag.card, box = c.getBoundingClientRect();
   drag.active = true; drag.dx = drag.x0 - box.left; drag.dy = drag.y0 - box.top;
@@ -994,32 +1150,39 @@ function dragStart() {
 function dragMove(x, y) {
   drag.lx = x; drag.ly = y;
   drag.ghost.style.left = (x - drag.dx) + 'px'; drag.ghost.style.top = (y - drag.dy) + 'px';
-  const hit = document.elementFromPoint(x, y), col = hit && hit.closest('#board .col');
-  if (col !== drag.over) { if (drag.over) drag.over.classList.remove('drop-target'); drag.over = col; if (col && col.dataset.stage !== drag.from) col.classList.add('drop-target'); }
+  const hit = document.elementFromPoint(x, y), col = hit && hit.closest(drag.mode === 'date' ? '#cal .cal-day, #cal-undated' : '#board .col');
+  if (col !== drag.over) { if (drag.over) drag.over.classList.remove('drop-target'); drag.over = col; if (col && dropKey(col) !== drag.from) col.classList.add('drop-target'); }
   // Scroll the page when dragging near the top or bottom edge.
   const edge = 70; if (y < edge) window.scrollBy(0, -12); else if (y > window.innerHeight - edge) window.scrollBy(0, 12);
 }
+// Board columns are keyed by stage; calendar days by date ("" = no post date).
+const dropKey = (t) => (drag.mode === 'date' ? t.dataset.date || '' : t.dataset.stage);
 function dragEnd(drop) {
   clearTimeout(drag.timer);
   if (drag.active) {
-    const to = drag.over && drag.over.dataset.stage;
+    const to = drag.over ? dropKey(drag.over) : null;
     if (drag.ghost) drag.ghost.remove();
     if (drag.over) drag.over.classList.remove('drop-target');
     if (drag.card) drag.card.classList.remove('drag-source');
     document.body.classList.remove('dragging');
     drag.justDropped = true; setTimeout(() => { drag.justDropped = false; }, 0);
-    if (drop && to && to !== drag.from) { update('ideas', drag.id, {stage: to}); if (to === 'scheduled') celebrate('scheduled', drag.lx, drag.ly); }
+    if (drop && to != null && to !== drag.from) {
+      if (drag.mode === 'date') { update('ideas', drag.id, {due: to}); toast(to ? 'Moved to ' + day(to) : 'Post date cleared', 'moved'); }
+      else { update('ideas', drag.id, {stage: to}); if (to === 'scheduled') celebrate('scheduled', drag.lx, drag.ly); }
+    }
   }
   Object.assign(drag, {card: null, ghost: null, over: null, active: false, timer: 0});
 }
-$('board').addEventListener('pointerdown', (e) => {
-  const card = e.target.closest('.item.draggable');
+function grab(e, mode) {
+  const card = e.target.closest(mode === 'date' ? '.cal-entry.draggable' : '.item.draggable');
   if (!card || e.button !== 0 || e.target.closest('a, .actions')) return;
   const row = state.ideas.find((x) => x.id === card.dataset.id); if (!row) return;
-  Object.assign(drag, {card, id: row.id, from: row.stage, x0: e.clientX, y0: e.clientY, pointer: e.pointerType, active: false});
+  Object.assign(drag, {card, mode, id: row.id, from: mode === 'date' ? row.due || '' : row.stage, x0: e.clientX, y0: e.clientY, pointer: e.pointerType, active: false});
   if (e.pointerType === 'touch') drag.timer = setTimeout(() => { if (drag.card) dragStart(); }, 280);
   else e.preventDefault(); // stop the mouse from starting a text selection; clicks still work
-});
+}
+$('board').addEventListener('pointerdown', (e) => grab(e, 'stage'));
+$('cal').addEventListener('pointerdown', (e) => grab(e, 'date'));
 document.addEventListener('pointermove', (e) => {
   if (!drag.card) return;
   if (!drag.active) {
@@ -1036,8 +1199,10 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag.act
 // While a card is held on a touch screen, stop the page from scrolling under the finger.
 document.addEventListener('touchmove', (e) => { if (drag.active) e.preventDefault(); }, {passive: false});
 // A drag that ends on the title should not also open the editor.
-$('board').addEventListener('click', (e) => { if (drag.justDropped) { e.stopPropagation(); e.preventDefault(); } }, true);
-$('board').addEventListener('contextmenu', (e) => { if (drag.card && drag.pointer === 'touch') e.preventDefault(); });
+['board', 'cal'].forEach((id) => {
+  $(id).addEventListener('click', (e) => { if (drag.justDropped) { e.stopPropagation(); e.preventDefault(); } }, true);
+  $(id).addEventListener('contextmenu', (e) => { if (drag.card && drag.pointer === 'touch') e.preventDefault(); });
+});
 
 function drawPosted(rows) {
   const ul = $('posted-list'); ul.replaceChildren();

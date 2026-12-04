@@ -140,6 +140,17 @@
   .item.drag-source { opacity: 0.35; }
   .drag-ghost { position: fixed; z-index: 50; pointer-events: none; margin: 0; cursor: grabbing; box-shadow: var(--drop-lift), 0 18px 40px rgba(20, 24, 40, 0.18); transform: rotate(2deg) scale(1.02); transition: none; }
   body.dragging, body.dragging * { cursor: grabbing !important; }
+  .fx-ring, .fx-check, .fx-dot, .fx-confetti { position: fixed; z-index: 60; pointer-events: none; }
+  .fx-ring { width: 120px; height: 120px; border-radius: 50%; border: 3px solid #A8B58A; }
+  .fx-check { width: 56px; height: 56px; border-radius: 50%; background: #A8B58A; color: #fff; font: 700 30px/56px var(--sans); text-align: center; box-shadow: var(--drop-lift); }
+  .fx-dot { width: 9px; height: 9px; border-radius: 50%; }
+  .fx-confetti { width: 9px; height: 14px; border-radius: 2px; }
+  .toast { position: fixed; z-index: 61; left: 50%; bottom: max(24px, env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    padding: 10px 18px; border-radius: 999px; font-weight: 600; font-size: 14px; box-shadow: var(--drop-lift); transition: opacity 0.25s ease, transform 0.25s ease; max-width: calc(100vw - 32px); text-align: center; }
+  .toast.scheduled { background: #A8B58A; color: #1E2A1A; }
+  .toast.posted { background: #2D3A47; color: #FFF7E6; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
   .col.drop-target { outline: 2px dashed var(--muted); outline-offset: -2px; background: color-mix(in srgb, var(--sc) 18%, var(--tray)); }
   .item button:not(.item-open) { box-shadow: none; }
   @media (prefers-reduced-motion: reduce) { .item { transition: none; } .item:hover { transform: none; } }
@@ -805,6 +816,7 @@ const matches = (r) => !search || [r.title, r.hook, r.notes, r.platform, r.forma
 
 function markPosted(r) {
   update('ideas', r.id, {stage: 'posted', posted: todayStr()});
+  celebrate('posted');
   if (!showStats) return;
   $('post-title').value = r.title; $('post-date').value = todayStr();
   if (ACCT_NAME[r.account]) $('post-account').value = r.account;
@@ -858,6 +870,50 @@ function drawBoard(ideas) {
   });
 }
 
+/* ---------- success animations ----------
+   Scheduled: a check mark pops where the card landed, with a small sparkle ring.
+   Posted: confetti in the palette colours falls across the screen. Both show a short message. */
+const PARTY = ['#B46A72', '#F7C8D3', '#A8B58A', '#A9B7C6', '#2D3A47', '#E3CFA6'];
+function toast(text, kind) {
+  let t = $('toast');
+  if (!t) { t = el('div', 'toast'); t.id = 'toast'; t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite'); document.body.append(t); }
+  t.textContent = text; t.className = 'toast show ' + kind;
+  clearTimeout(t._h); t._h = setTimeout(() => { t.className = 'toast ' + kind; }, 2400);
+}
+function bit(cls, x, y) { const b = el('span', cls); b.style.left = x + 'px'; b.style.top = y + 'px'; document.body.append(b); return b; }
+function celebrate(kind, x, y) {
+  toast(kind === 'posted' ? 'Posted! Another one out in the world.' : 'Scheduled. Ready to go!', kind);
+  if (!document.body.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (kind === 'scheduled') {
+    const cx = x || innerWidth / 2, cy = y || innerHeight / 2;
+    const ring = bit('fx-ring', cx, cy);
+    ring.animate([{transform: 'translate(-50%,-50%) scale(0.2)', opacity: 0.9}, {transform: 'translate(-50%,-50%) scale(1.6)', opacity: 0}], {duration: 650, easing: 'cubic-bezier(.2,.7,.3,1)'}).onfinish = () => ring.remove();
+    const check = bit('fx-check', cx, cy); check.textContent = '✓';
+    check.animate([
+      {transform: 'translate(-50%,-50%) scale(0)', opacity: 0},
+      {transform: 'translate(-50%,-50%) scale(1.2)', opacity: 1, offset: 0.35},
+      {transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.6},
+      {transform: 'translate(-50%,-90%) scale(0.9)', opacity: 0}], {duration: 1100, easing: 'ease-out'}).onfinish = () => check.remove();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2, r = 46 + Math.random() * 18;
+      const d = bit('fx-dot', cx, cy); d.style.background = PARTY[i % PARTY.length];
+      d.animate([{transform: 'translate(-50%,-50%) scale(1)', opacity: 1},
+        {transform: `translate(calc(-50% + ${Math.cos(a) * r}px), calc(-50% + ${Math.sin(a) * r}px)) scale(0.3)`, opacity: 0}],
+        {duration: 700 + Math.random() * 200, easing: 'cubic-bezier(.2,.7,.3,1)'}).onfinish = () => d.remove();
+    }
+  } else {
+    for (let i = 0; i < 90; i++) {
+      const c = bit('fx-confetti', Math.random() * innerWidth, -20);
+      c.style.background = PARTY[i % PARTY.length];
+      if (i % 3 === 0) c.style.borderRadius = '50%';
+      const drift = (Math.random() - 0.5) * 220, spin = (Math.random() - 0.5) * 1080, fall = innerHeight + 60;
+      c.animate([{transform: 'translate(0,0) rotate(0deg)', opacity: 1},
+        {transform: `translate(${drift}px, ${fall}px) rotate(${spin}deg)`, opacity: 0.9}],
+        {duration: 1600 + Math.random() * 1400, delay: Math.random() * 350, easing: 'cubic-bezier(.25,.6,.4,1)'}).onfinish = () => c.remove();
+    }
+  }
+}
+
 /* ---------- drag cards between stages ----------
    Mouse: press and drag. Touch: press and hold for a moment, then drag (a quick swipe still scrolls). */
 const drag = {card: null, ghost: null, id: '', from: '', over: null, x0: 0, y0: 0, dx: 0, dy: 0, active: false, timer: 0, pointer: null, justDropped: false};
@@ -871,6 +927,7 @@ function dragStart() {
   if (navigator.vibrate && drag.pointer === 'touch') navigator.vibrate(10);
 }
 function dragMove(x, y) {
+  drag.lx = x; drag.ly = y;
   drag.ghost.style.left = (x - drag.dx) + 'px'; drag.ghost.style.top = (y - drag.dy) + 'px';
   const hit = document.elementFromPoint(x, y), col = hit && hit.closest('#board .col');
   if (col !== drag.over) { if (drag.over) drag.over.classList.remove('drop-target'); drag.over = col; if (col && col.dataset.stage !== drag.from) col.classList.add('drop-target'); }
@@ -886,7 +943,7 @@ function dragEnd(drop) {
     if (drag.card) drag.card.classList.remove('drag-source');
     document.body.classList.remove('dragging');
     drag.justDropped = true; setTimeout(() => { drag.justDropped = false; }, 0);
-    if (drop && to && to !== drag.from) update('ideas', drag.id, {stage: to});
+    if (drop && to && to !== drag.from) { update('ideas', drag.id, {stage: to}); if (to === 'scheduled') celebrate('scheduled', drag.lx, drag.ly); }
   }
   Object.assign(drag, {card: null, ghost: null, over: null, active: false, timer: 0});
 }
@@ -896,6 +953,7 @@ $('board').addEventListener('pointerdown', (e) => {
   const row = state.ideas.find((x) => x.id === card.dataset.id); if (!row) return;
   Object.assign(drag, {card, id: row.id, from: row.stage, x0: e.clientX, y0: e.clientY, pointer: e.pointerType, active: false});
   if (e.pointerType === 'touch') drag.timer = setTimeout(() => { if (drag.card) dragStart(); }, 280);
+  else e.preventDefault(); // stop the mouse from starting a text selection; clicks still work
 });
 document.addEventListener('pointermove', (e) => {
   if (!drag.card) return;
@@ -1072,9 +1130,11 @@ $('idea-form').addEventListener('submit', (ev) => {
   new FormData(ev.target).forEach((v, k) => { row[k] = typeof v === 'string' ? v.trim() : v; });
   if (!row.title) return;
   row.thumbStyle = draftThumb.style; row.thumbImg = draftThumb.img || '';
+  const before = editingId ? (state.ideas.find((x) => x.id === editingId) || {}).stage : '';
   if (editingId) update('ideas', editingId, row);
   else addItem('ideas', {id: uid(), created: new Date().toISOString(), ...row});
   closeIdea();
+  if (row.stage !== before && (row.stage === 'scheduled' || row.stage === 'posted')) celebrate(row.stage);
 });
 $('idea-cancel').addEventListener('click', closeIdea);
 $('idea-delete').addEventListener('click', () => {

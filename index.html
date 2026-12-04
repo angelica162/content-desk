@@ -141,6 +141,7 @@
   .drag-ghost { position: fixed; z-index: 50; pointer-events: none; margin: 0; cursor: grabbing; box-shadow: var(--drop-lift), 0 18px 40px rgba(20, 24, 40, 0.18); transform: rotate(2deg) scale(1.02); transition: none; }
   body.dragging, body.dragging * { cursor: grabbing !important; }
   .fx-ring, .fx-check, .fx-dot, .fx-confetti { position: fixed; z-index: 60; pointer-events: none; }
+  .haptic-switch { position: fixed; left: -100px; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; }
   .fx-ring { width: 120px; height: 120px; border-radius: 50%; border: 3px solid #A8B58A; }
   .fx-check { width: 56px; height: 56px; border-radius: 50%; background: #A8B58A; color: #fff; font: 700 30px/56px var(--sans); text-align: center; box-shadow: var(--drop-lift); }
   .fx-dot { width: 9px; height: 9px; border-radius: 50%; }
@@ -213,6 +214,7 @@
         <button type="button" id="sign-out-btn" hidden>Sign out</button>
       </div>
       <button type="button" id="toggle-stats" aria-pressed="false">Show stats</button>
+      <button type="button" id="toggle-sound" aria-pressed="true">Sounds on</button>
       <button type="button" id="export">Back up data</button>
       <label class="btn" id="import-label">Restore backup<input type="file" id="import" accept="application/json,.json"></label>
     </div>
@@ -870,6 +872,68 @@ function drawBoard(ideas) {
   });
 }
 
+/* ---------- success sounds and haptics ----------
+   Sounds are synthesised (no audio files) and quiet; they mix with music and follow the phone's silent switch where the browser allows.
+   Haptics: the Vibration API on Android; on iPhone (Safari has no vibration API) a hidden native switch gives a light tap on iOS 18+. */
+const SOUND_KEY = 'creator-hq:sound';
+let soundOn = (() => { try { return localStorage.getItem(SOUND_KEY) !== '0'; } catch (e) { return true; } })();
+let actx = null;
+function audio() {
+  if (!soundOn) return null;
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'ambient';
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  } catch (e) { return null; }
+}
+function tone(ctx, freq, at, dur, vol, type) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, at);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(at); o.stop(at + dur + 0.05);
+}
+function chime(kind) {
+  const ctx = audio(); if (!ctx) return;
+  const t = ctx.currentTime + 0.02;
+  if (kind === 'scheduled') {
+    // A soft two-note "ding-ding", rising.
+    tone(ctx, 783.99, t, 0.22, 0.07); tone(ctx, 1567.98, t, 0.12, 0.015);
+    tone(ctx, 1174.66, t + 0.1, 0.42, 0.07); tone(ctx, 2349.32, t + 0.1, 0.2, 0.012);
+  } else {
+    // A brighter rising arpeggio, then a sprinkle of sparkles to match the confetti.
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ctx, f, t + i * 0.08, 0.45, 0.06, 'triangle'));
+    for (let i = 0; i < 6; i++) tone(ctx, 1900 + Math.random() * 1500, t + 0.36 + i * 0.06, 0.12, 0.02);
+  }
+}
+let iosSwitch = null;
+function iosTick() {
+  try {
+    if (!iosSwitch) {
+      iosSwitch = el('label', 'haptic-switch'); iosSwitch.setAttribute('aria-hidden', 'true');
+      const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1;
+      iosSwitch.append(i); document.body.append(iosSwitch);
+    }
+    iosSwitch.click();
+  } catch (e) { /* no haptics here */ }
+}
+function buzz(kind) {
+  if (navigator.vibrate) { navigator.vibrate(kind === 'posted' ? [20, 70, 20, 70, 45] : [18]); return; }
+  if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) return;
+  iosTick();
+  if (kind === 'posted') { setTimeout(iosTick, 110); setTimeout(iosTick, 220); }
+}
+function drawSound() { const b = $('toggle-sound'); b.textContent = soundOn ? 'Sounds on' : 'Sounds off'; b.setAttribute('aria-pressed', String(soundOn)); }
+$('toggle-sound').addEventListener('click', () => {
+  soundOn = !soundOn;
+  try { localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0'); } catch (e) { /* this visit only */ }
+  drawSound(); if (soundOn) chime('scheduled');
+});
+drawSound();
+
 /* ---------- success animations ----------
    Scheduled: a check mark pops where the card landed, with a small sparkle ring.
    Posted: confetti in the palette colours falls across the screen. Both show a short message. */
@@ -882,6 +946,7 @@ function toast(text, kind) {
 }
 function bit(cls, x, y) { const b = el('span', cls); b.style.left = x + 'px'; b.style.top = y + 'px'; document.body.append(b); return b; }
 function celebrate(kind, x, y) {
+  chime(kind); buzz(kind);
   toast(kind === 'posted' ? 'Posted! Another one out in the world.' : 'Scheduled. Ready to go!', kind);
   if (!document.body.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   if (kind === 'scheduled') {

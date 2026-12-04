@@ -1,4 +1,4 @@
-# Creator HQ
+# Content Desk for founders
 
 A one-page dashboard for content creators: performance, content pipeline, top posts and brand deals.
 

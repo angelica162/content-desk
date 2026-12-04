@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Creator HQ</title>
+<title>Content Desk for founders</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
@@ -202,7 +202,7 @@
   <header class="top">
     <div class="head">
       <p class="eyebrow"><span class="acct-name" id="acct-name">All accounts</span><span id="eyebrow-stats" hidden> · Last 28 days · <span id="window">—</span></span></p>
-      <h1>Creator HQ</h1>
+      <h1>Content Desk for founders</h1>
       <p class="take" id="plan-take"><b id="p-bank">—</b> <span id="p-bank-w">ideas</span> waiting, <b id="p-prod">—</b> in production and <b id="p-week">—</b> due in the next 7 days.<span id="p-late-wrap" hidden> <b id="p-late" class="bad">—</b> overdue.</span></p>
       <p class="take" id="stats-take" hidden><span id="t-who">You</span> published <b id="t-posts">—</b> <span id="t-posts-word">posts</span> that reached <b id="t-views">—</b> views and brought in <b id="t-follows">—</b> new followers.<span id="t-top-wrap"> <b id="t-top">—</b> pulled the most views.</span></p>
       <p class="note" id="sample-note" hidden>Sections marked Sample show made-up numbers so you can see how this works. Add your first post, idea or brand deal and that section switches to your own data.</p>
@@ -1151,7 +1151,7 @@ document.querySelectorAll('form[data-kind]').forEach((form) => {
 function ioMsg(text, err) { const m = $('io-msg'); m.textContent = text; m.classList.toggle('err', !!err); m.hidden = false; setTimeout(() => { m.hidden = true; }, 6000); }
 $('export').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify({app: 'creator-hq', version: 1, exported: new Date().toISOString(), ...state}, null, 2)], {type: 'application/json'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'creator-hq-backup-' + todayStr() + '.json';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'content-desk-backup-' + todayStr() + '.json';
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   ioMsg('Backup downloaded.');
 });
@@ -1164,7 +1164,7 @@ $('import').addEventListener('change', (ev) => {
       if (!d || d.app !== 'creator-hq' || !['posts', 'ideas', 'deals'].every((k) => Array.isArray(d[k]))) throw new Error('bad');
       replaceAll({posts: withAccount(d.posts), ideas: withAccount(d.ideas), deals: withAccount(d.deals)});
       ioMsg('Backup restored: ' + d.posts.length + ' posts, ' + d.ideas.length + ' ideas, ' + d.deals.length + ' deals.');
-    } catch (e) { ioMsg("That file isn't a Creator HQ backup. Choose a file made with Back up data.", true); }
+    } catch (e) { ioMsg("That file isn't a Content Desk backup. Choose a file made with Back up data.", true); }
     ev.target.value = '';
   };
   reader.readAsText(file);

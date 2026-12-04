@@ -136,6 +136,11 @@
   .col { background: var(--tray); border-color: transparent; border-top-color: var(--sc, var(--line)); }
   .item { background: var(--panel); border-color: var(--line); box-shadow: var(--drop); transition: box-shadow 0.15s ease, transform 0.15s ease; }
   .item:hover { box-shadow: var(--drop-lift); transform: translateY(-1px); }
+  .item.draggable { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .item.drag-source { opacity: 0.35; }
+  .drag-ghost { position: fixed; z-index: 50; pointer-events: none; margin: 0; cursor: grabbing; box-shadow: var(--drop-lift), 0 18px 40px rgba(20, 24, 40, 0.18); transform: rotate(2deg) scale(1.02); transition: none; }
+  body.dragging, body.dragging * { cursor: grabbing !important; }
+  .col.drop-target { outline: 2px dashed var(--muted); outline-offset: -2px; background: color-mix(in srgb, var(--sc) 18%, var(--tray)); }
   .item button:not(.item-open) { box-shadow: none; }
   @media (prefers-reduced-motion: reduce) { .item { transition: none; } .item:hover { transform: none; } }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--pc); margin-right: 6px; }
@@ -815,12 +820,13 @@ function drawBoard(ideas) {
   const shown = ideas.filter(matches);
   setText('search-count', search ? shown.length + (shown.length === 1 ? ' match' : ' matches') : '');
   STAGES.forEach(([stage, label], si) => {
-    const col = el('div', 'col'); col.style.setProperty('--sc', STAGE_COLOR[stage]);
+    const col = el('div', 'col'); col.style.setProperty('--sc', STAGE_COLOR[stage]); col.dataset.stage = stage;
     const items = shown.filter((i) => i.stage === stage);
     const head = el('div', 'col-head'); head.append(el('span', null, label), el('span', null, String(items.length)));
     const list = el('div', 'col-list');
     items.forEach((r) => {
-      const card = el('div', 'item');
+      const card = el('div', 'item'); card.dataset.id = r.id;
+      if (r.sample) card.title = 'Sample card. Save your own idea to start your board.'; else card.classList.add('draggable');
       const title = el('button', 'item-open', r.title); title.type = 'button';
       title.setAttribute('aria-label', 'Open ' + r.title);
       title.addEventListener('click', () => openIdea(r));
@@ -839,20 +845,76 @@ function drawBoard(ideas) {
         if (link) { const a = el('a', null, 'Reference ↗'); a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer'; ex.append(a); }
         card.append(ex);
       }
-      const acts = el('div', 'actions');
-      const mk = (text, aria, fn) => {
-        const b = el('button', null, text); b.type = 'button'; b.setAttribute('aria-label', aria);
-        if (r.sample) { b.disabled = true; b.title = 'Sample card. Save your own idea to start your board.'; } else b.addEventListener('click', fn);
-        acts.append(b);
-      };
-      if (si > 0) mk('←', 'Move back to ' + STAGES[si - 1][1], () => update('ideas', r.id, {stage: STAGES[si - 1][0]}));
-      if (si < STAGES.length - 1) mk('→', 'Move to ' + STAGES[si + 1][1], () => update('ideas', r.id, {stage: STAGES[si + 1][0]}));
-      else mk('Posted', 'Mark as posted', () => markPosted(r));
-      card.append(acts); list.append(card);
+      // Cards move by dragging; the last stage keeps a button to mark the video as posted.
+      if (si === STAGES.length - 1) {
+        const acts = el('div', 'actions');
+        const b = el('button', null, 'Posted'); b.type = 'button'; b.setAttribute('aria-label', 'Mark ' + r.title + ' as posted');
+        if (r.sample) b.disabled = true; else b.addEventListener('click', () => markPosted(r));
+        acts.append(b); card.append(acts);
+      }
+      list.append(card);
     });
     col.append(head, list); board.append(col);
   });
 }
+
+/* ---------- drag cards between stages ----------
+   Mouse: press and drag. Touch: press and hold for a moment, then drag (a quick swipe still scrolls). */
+const drag = {card: null, ghost: null, id: '', from: '', over: null, x0: 0, y0: 0, dx: 0, dy: 0, active: false, timer: 0, pointer: null, justDropped: false};
+function dragStart() {
+  const c = drag.card, box = c.getBoundingClientRect();
+  drag.active = true; drag.dx = drag.x0 - box.left; drag.dy = drag.y0 - box.top;
+  const g = c.cloneNode(true); g.classList.add('drag-ghost'); g.style.width = box.width + 'px';
+  g.style.left = box.left + 'px'; g.style.top = box.top + 'px';
+  document.body.append(g); drag.ghost = g;
+  c.classList.add('drag-source'); document.body.classList.add('dragging');
+  if (navigator.vibrate && drag.pointer === 'touch') navigator.vibrate(10);
+}
+function dragMove(x, y) {
+  drag.ghost.style.left = (x - drag.dx) + 'px'; drag.ghost.style.top = (y - drag.dy) + 'px';
+  const hit = document.elementFromPoint(x, y), col = hit && hit.closest('#board .col');
+  if (col !== drag.over) { if (drag.over) drag.over.classList.remove('drop-target'); drag.over = col; if (col && col.dataset.stage !== drag.from) col.classList.add('drop-target'); }
+  // Scroll the page when dragging near the top or bottom edge.
+  const edge = 70; if (y < edge) window.scrollBy(0, -12); else if (y > window.innerHeight - edge) window.scrollBy(0, 12);
+}
+function dragEnd(drop) {
+  clearTimeout(drag.timer);
+  if (drag.active) {
+    const to = drag.over && drag.over.dataset.stage;
+    if (drag.ghost) drag.ghost.remove();
+    if (drag.over) drag.over.classList.remove('drop-target');
+    if (drag.card) drag.card.classList.remove('drag-source');
+    document.body.classList.remove('dragging');
+    drag.justDropped = true; setTimeout(() => { drag.justDropped = false; }, 0);
+    if (drop && to && to !== drag.from) update('ideas', drag.id, {stage: to});
+  }
+  Object.assign(drag, {card: null, ghost: null, over: null, active: false, timer: 0});
+}
+$('board').addEventListener('pointerdown', (e) => {
+  const card = e.target.closest('.item.draggable');
+  if (!card || e.button !== 0 || e.target.closest('a, .actions')) return;
+  const row = state.ideas.find((x) => x.id === card.dataset.id); if (!row) return;
+  Object.assign(drag, {card, id: row.id, from: row.stage, x0: e.clientX, y0: e.clientY, pointer: e.pointerType, active: false});
+  if (e.pointerType === 'touch') drag.timer = setTimeout(() => { if (drag.card) dragStart(); }, 280);
+});
+document.addEventListener('pointermove', (e) => {
+  if (!drag.card) return;
+  if (!drag.active) {
+    const moved = Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0);
+    if (drag.pointer === 'touch') { if (moved > 10) dragEnd(false); return; } // a swipe: let the page scroll
+    if (moved < 6) return;
+    dragStart();
+  }
+  e.preventDefault(); dragMove(e.clientX, e.clientY);
+});
+document.addEventListener('pointerup', () => dragEnd(true));
+document.addEventListener('pointercancel', () => dragEnd(false));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag.active) dragEnd(false); });
+// While a card is held on a touch screen, stop the page from scrolling under the finger.
+document.addEventListener('touchmove', (e) => { if (drag.active) e.preventDefault(); }, {passive: false});
+// A drag that ends on the title should not also open the editor.
+$('board').addEventListener('click', (e) => { if (drag.justDropped) { e.stopPropagation(); e.preventDefault(); } }, true);
+$('board').addEventListener('contextmenu', (e) => { if (drag.card && drag.pointer === 'touch') e.preventDefault(); });
 
 function drawPosted(rows) {
   const ul = $('posted-list'); ul.replaceChildren();

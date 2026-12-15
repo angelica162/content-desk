@@ -247,6 +247,17 @@
   .tally-tile.zero .tally-num { color: var(--muted); font-weight: 600; }
   .tally-tile.total { background: transparent; box-shadow: none; border-style: dashed; }
   @media (max-width: 520px) { .tally-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .tally-tile { min-width: 0; } }
+  /* Overview */
+  .ov-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+  .ov-nav { display: flex; align-items: center; gap: 8px; }
+  .ov-nav h3 { font-size: 1.1rem; font-weight: 600; min-width: 9.5rem; text-align: center; }
+  .ov-nav #ov-prev, .ov-nav #ov-next { width: 2.2rem; padding-inline: 0; font-size: 18px; line-height: 1; }
+  .ov-kpi .sub { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 0; }
+  .ov-kpi .sub .pchip { margin-right: 10px; }
+  .ov-kpi .value.zero { color: var(--muted); }
+  #ov-months-body tr.zero td { color: var(--muted); }
+  #ov-months-body tr.now td:first-child { font-weight: 600; }
+  tr.ov-total td { font-weight: 600; border-top: 2px solid var(--line); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   footer { color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 16px; }
   @media (prefers-reduced-motion: no-preference) { .grow { transition: height 0.5s cubic-bezier(.2,.7,.2,1), y 0.5s cubic-bezier(.2,.7,.2,1); } }
@@ -412,6 +423,30 @@
         <div class="foot"><button type="submit" class="primary">Add deal</button><span class="msg" data-msg="deals" hidden>Deal added.</span></div>
       </form>
     </details>
+  </section>
+
+  <section id="overview">
+    <div class="sec-head"><h2>Overview</h2><span class="chip" id="ov-sample" hidden>Sample deals</span><p>Your totals for any month or year.</p></div>
+    <div class="ov-tools">
+      <div class="switch" id="ov-mode" role="group" aria-label="Show totals by">
+        <button type="button" data-mode="month" aria-pressed="true">Monthly</button>
+        <button type="button" data-mode="year" aria-pressed="false">Yearly</button>
+      </div>
+      <div class="ov-nav">
+        <button type="button" id="ov-prev" aria-label="Previous">‹</button>
+        <h3 id="ov-period" aria-live="polite"></h3>
+        <button type="button" id="ov-next" aria-label="Next">›</button>
+        <button type="button" id="ov-now">This month</button>
+      </div>
+    </div>
+    <div class="kpis" id="ov-kpis"></div>
+    <div class="card tablewrap" id="ov-months-wrap" hidden>
+      <table>
+        <thead id="ov-months-head"></thead>
+        <tbody id="ov-months-body"></tbody>
+      </table>
+    </div>
+    <p class="meta" id="ov-note"></p>
   </section>
 
   <dialog id="idea-dialog" aria-labelledby="idea-dialog-title">
@@ -739,24 +774,26 @@ function view() {
   const ideas = use('ideas').filter((i) => i.stage !== 'posted').sort((a, b) => ((a.due || '9999') < (b.due || '9999') ? -1 : 1));
   const posted = use('ideas').filter((i) => i.stage === 'posted').sort((a, b) => ((a.posted || '') < (b.posted || '') ? 1 : -1));
   const today = todayStr(), weekOut = fromT(toT(today) + 7 * DAY);
-  // Videos posted this calendar month, by platform: ideas marked Posted plus posts logged under stats.
+  // Every video posted, with its date and platform: ideas marked Posted plus posts logged under stats.
   // A video that is both (same title and platform) counts once. Sample posts never mix with your own ideas.
-  const month = today.slice(0, 7), counted = new Set(), byPlat = {};
-  const count = (title, plat) => {
+  const videoLog = [], counted = new Set();
+  const log = (title, plat, date) => {
+    if (!date) return;
     const k = String(title || '').trim().toLowerCase() + '|' + (plat || '');
-    if (counted.has(k)) return; counted.add(k); byPlat[plat || ''] = (byPlat[plat || ''] || 0) + 1;
+    if (counted.has(k)) return; counted.add(k); videoLog.push({date, plat: plat || ''});
   };
   const realPosts = state.posts.length > 0;
-  if (state.ideas.length || !realPosts) posted.forEach((i) => { if ((i.posted || '').startsWith(month)) count(i.title, i.platform); });
-  if (realPosts) use('posts').forEach((p) => { if ((p.date || '').startsWith(month)) count(p.title, p.platform); });
-  const tally = {month, byPlat};
+  if (state.ideas.length || !realPosts) posted.forEach((i) => log(i.title, i.platform, i.posted));
+  if (realPosts) use('posts').forEach((p) => log(p.title, p.platform, p.date));
+  const month = today.slice(0, 7);
+  const tally = {month, byPlat: byPlatform(videoLog.filter((x) => x.date.startsWith(month)))};
   const plan = {
     bank: ideas.filter((i) => i.stage === 'idea').length,
     prod: ideas.filter((i) => i.stage !== 'idea').length,
     week: ideas.filter((i) => i.due && i.due >= today && i.due <= weekOut).length,
     late: ideas.filter((i) => i.due && i.due < today).length,
   };
-  return {kpis, compare, weeks, formats, topPosts, deals, dealTotals, ideas, posted, plan, tally, isSample: {posts: !state.posts.length, ideas: !state.ideas.length, deals: !state.deals.length}};
+  return {kpis, compare, weeks, formats, topPosts, deals, dealTotals, ideas, posted, plan, tally, videoLog, realPosts: realPosts ? use('posts') : [], isSample: {posts: !state.posts.length, ideas: !state.ideas.length, deals: !state.deals.length}};
 }
 
 /* ---------- rendering ---------- */
@@ -784,7 +821,7 @@ function render() {
   setText('p-bank', String(v.plan.bank)); setText('p-bank-w', v.plan.bank === 1 ? 'idea' : 'ideas');
   setText('p-prod', String(v.plan.prod)); setText('p-week', String(v.plan.week));
   $('p-late-wrap').hidden = !v.plan.late; setText('p-late', String(v.plan.late));
-  drawPosted(v.posted); drawTally(v.tally);
+  drawPosted(v.posted); drawTally(v.tally); drawOverview(v);
   drawCompare(v.compare);
   setText('t-posts', String(k.posts)); setText('t-posts-word', k.posts === 1 ? 'post' : 'posts');
   setText('t-views', short(k.views)); setText('t-follows', short(k.follows));
@@ -800,6 +837,7 @@ function render() {
   setText('dt-paid', money(v.dealTotals.paid)); setText('dt-booked', money(v.dealTotals.booked)); setText('dt-talks', money(v.dealTotals.talks));
 }
 
+function byPlatform(list) { const o = {}; list.forEach((x) => { o[x.plat] = (o[x.plat] || 0) + 1; }); return o; }
 function drawTally(t) {
   const [y, m] = t.month.split('-').map(Number);
   setText('tally-label', 'Posted in ' + FULL_MONTHS[m - 1] + (y === new Date().getFullYear() ? '' : ' ' + y));
@@ -819,6 +857,85 @@ function drawTally(t) {
   const all = el('div', 'tally-tile total' + (total ? '' : ' zero'));
   all.append(el('span', 'tally-num', String(total)), el('span', 'meta', 'In total'));
   row.append(all);
+}
+
+/* ---------- overview: totals for a month or a year ----------
+   Videos count on the day they were posted. Deal earnings count in the month a deal was marked paid
+   (older deals without that date use their due date). "Booked" is contracted or delivered work due in the period. */
+const OV_KEY = 'creator-hq:overview';
+let ovMode = 'month', ovPeriod = '';
+try { const o = JSON.parse(localStorage.getItem(OV_KEY) || '{}'); if (o.mode === 'year') ovMode = 'year'; } catch (e) { /* monthly */ }
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dealDate = (d) => (d.status === 'paid' ? d.paidOn || d.due || '' : d.due || '');
+function periodTotals(v, prefix) {
+  const vids = v.videoLog.filter((x) => x.date.startsWith(prefix));
+  const paid = v.deals.filter((d) => d.status === 'paid' && dealDate(d).startsWith(prefix));
+  const booked = v.deals.filter((d) => (d.status === 'contracted' || d.status === 'delivered') && (d.due || '').startsWith(prefix));
+  const posts = v.realPosts.filter((p) => (p.date || '').startsWith(prefix));
+  const sum = (rows, k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
+  return {videos: vids.length, byPlat: byPlatform(vids), paid: paid.length, earned: sum(paid, 'amount'),
+    booked: booked.length, bookedAmt: sum(booked, 'amount'), views: sum(posts, 'views'), follows: sum(posts, 'follows')};
+}
+function ovTile(label, value, sub) {
+  const c = el('div', 'card kpi ov-kpi');
+  c.append(el('span', 'label', label), el('span', 'value' + (/^\$?0$/.test(value) ? ' zero' : ''), value));
+  if (sub) c.append(sub);
+  return c;
+}
+function platLine(byPlat) {
+  const sub = el('span', 'sub');
+  const plats = ['TikTok', 'Instagram', 'YouTube'].concat(Object.keys(byPlat).filter((p) => !['TikTok', 'Instagram', 'YouTube'].includes(p)));
+  plats.forEach((p) => {
+    const c = el('span', 'pchip', (byPlat[p] || 0) + ' ' + (p || 'no platform')); c.style.setProperty('--pc', PLAT_COLOR[p] || 'var(--muted)'); sub.append(c);
+  });
+  return sub;
+}
+function drawOverview(v) {
+  const today = todayStr();
+  if (!ovPeriod || (ovMode === 'year') !== (ovPeriod.length === 4)) ovPeriod = ovMode === 'year' ? today.slice(0, 4) : today.slice(0, 7);
+  document.querySelectorAll('#ov-mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === ovMode)));
+  const isNow = ovPeriod === (ovMode === 'year' ? today.slice(0, 4) : today.slice(0, 7));
+  setText('ov-now', ovMode === 'year' ? 'This year' : 'This month'); $('ov-now').hidden = isNow;
+  setText('ov-period', ovMode === 'year' ? ovPeriod : FULL_MONTHS[Number(ovPeriod.slice(5)) - 1] + ' ' + ovPeriod.slice(0, 4));
+  $('ov-sample').hidden = !v.isSample.deals;
+
+  const t = periodTotals(v, ovPeriod), box = $('ov-kpis'); box.replaceChildren();
+  box.append(ovTile('Videos posted', String(t.videos), platLine(t.byPlat)));
+  box.append(ovTile('Paid deals', String(t.paid), el('span', 'sub', t.paid ? 'Average ' + money(t.earned / t.paid) : 'None paid yet')));
+  box.append(ovTile('Earned', money(t.earned), el('span', 'sub', 'From paid brand deals')));
+  box.append(ovTile('Booked, not yet paid', money(t.bookedAmt), el('span', 'sub', t.booked + (t.booked === 1 ? ' deal' : ' deals') + ' due ' + (ovMode === 'year' ? 'this year' : 'this month'))));
+  if (v.realPosts.length) {
+    box.append(ovTile('Views', short(t.views), el('span', 'sub', 'From posts you logged')));
+    box.append(ovTile('New followers', short(t.follows), el('span', 'sub', 'From posts you logged')));
+  }
+
+  // Yearly: a month-by-month table underneath.
+  $('ov-months-wrap').hidden = ovMode !== 'year';
+  if (ovMode === 'year') {
+    const head = $('ov-months-head'); head.replaceChildren();
+    const plats = ['TikTok', 'Instagram', 'YouTube'];
+    if (v.videoLog.some((x) => x.date.startsWith(ovPeriod) && !plats.includes(x.plat))) plats.push('Other');
+    const hr = el('tr'); ['Month', 'Videos', ...plats, 'Paid deals', 'Earned'].forEach((h, i) => hr.append(el('th', i ? 'num' : null, h))); head.append(hr);
+    const body = $('ov-months-body'); body.replaceChildren();
+    const row = (label, x, cls) => {
+      const tr = el('tr', cls);
+      const other = x.videos - ['TikTok', 'Instagram', 'YouTube'].reduce((s, p) => s + (x.byPlat[p] || 0), 0);
+      [label, x.videos, ...plats.map((p) => (p === 'Other' ? other : x.byPlat[p] || 0)), x.paid, money(x.earned)].forEach((c, i) => tr.append(el('td', i ? 'num' : null, String(c))));
+      body.append(tr);
+    };
+    SHORT_MONTHS.forEach((mName, i) => {
+      const key = ovPeriod + '-' + pad(i + 1), x = periodTotals(v, key);
+      row(FULL_MONTHS[i], x, (x.videos || x.paid ? '' : 'zero') + (key === today.slice(0, 7) ? ' now' : ''));
+    });
+    row('Total', t, 'ov-total');
+  }
+  const undated = v.deals.filter((d) => d.status === 'paid' && !dealDate(d)).length;
+  setText('ov-note', 'Earnings count in the month a deal was marked paid.' + (undated ? ' ' + undated + (undated === 1 ? ' paid deal has' : ' paid deals have') + ' no date, so ' + (undated === 1 ? "it isn't" : "they aren't") + ' counted in any month.' : ''));
+}
+function ovShift(n) {
+  if (ovMode === 'year') ovPeriod = String(Number(ovPeriod) + n);
+  else { const [y, m] = ovPeriod.split('-').map(Number); ovPeriod = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); }
+  render();
 }
 
 function drawCompare(rows) {
@@ -1318,7 +1435,7 @@ function drawDeals(rows) {
     else {
       const sel = el('select'); sel.setAttribute('aria-label', 'Status for ' + r.brand);
       DEAL_STATUS.forEach(([v, l]) => sel.append(new Option(l, v))); sel.value = r.status;
-      sel.addEventListener('change', () => update('deals', r.id, {status: sel.value}));
+      sel.addEventListener('change', () => update('deals', r.id, {status: sel.value, paidOn: sel.value === 'paid' ? r.paidOn || todayStr() : ''}));
       st.append(sel);
     }
     td(day(r.due), r.due && r.due < today && r.status !== 'paid' ? 'late' : '');
@@ -1348,6 +1465,8 @@ document.querySelectorAll('form[data-kind]').forEach((form) => {
     const row = {id: uid(), created: new Date().toISOString()};
     new FormData(form).forEach((v, k) => { row[k] = typeof v === 'string' ? v.trim() : v; });
     ['views', 'likes', 'comments', 'shares', 'saves', 'follows', 'amount'].forEach((k) => { if (k in row) row[k] = Number(row[k]) || 0; });
+    // A deal added as already paid counts as paid on its due date if that has passed, otherwise today.
+    if (kind === 'deals' && row.status === 'paid') row.paidOn = row.due && row.due <= todayStr() ? row.due : todayStr();
     addItem(kind, row);
     const keepAcct = row.account;
     form.reset();
@@ -1379,6 +1498,20 @@ $('import').addEventListener('change', (ev) => {
   };
   reader.readAsText(file);
 });
+
+/* ---------- overview controls ---------- */
+$('ov-prev').addEventListener('click', () => ovShift(-1));
+$('ov-next').addEventListener('click', () => ovShift(1));
+$('ov-now').addEventListener('click', () => { ovPeriod = ''; render(); });
+document.querySelectorAll('#ov-mode button').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.mode === ovMode) return;
+  const today = todayStr();
+  // Keep the same year when switching; going back to monthly lands on this month, or December of a past year.
+  ovPeriod = b.dataset.mode === 'year' ? ovPeriod.slice(0, 4) : ovPeriod === today.slice(0, 4) ? today.slice(0, 7) : ovPeriod + '-12';
+  ovMode = b.dataset.mode;
+  try { localStorage.setItem(OV_KEY, JSON.stringify({mode: ovMode})); } catch (e) { /* this visit only */ }
+  render();
+}));
 
 /* ---------- planner controls ---------- */
 $('quick-idea').addEventListener('submit', (ev) => {

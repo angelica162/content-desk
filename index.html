@@ -246,6 +246,21 @@
   .tally-num { font-size: 1.6rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .tally-tile.zero .tally-num { color: var(--muted); font-weight: 600; }
   .tally-tile.total { background: transparent; box-shadow: none; border-style: dashed; }
+  button.tally-tile { font: inherit; color: var(--fg); text-align: left; cursor: pointer; align-items: flex-start; transition: box-shadow 0.15s ease, transform 0.15s ease, border-color 0.15s ease; }
+  button.tally-tile:hover:not(:disabled) { box-shadow: var(--drop-lift); transform: translateY(-1px); }
+  button.tally-tile.total:hover:not(:disabled) { box-shadow: none; }
+  button.tally-tile[aria-expanded="true"] { border-color: var(--fg); border-style: solid; box-shadow: var(--drop-lift); }
+  .tally-list { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--drop); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .tally-list-head { font-size: 12px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+  .tally-videos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .tally-videos li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .tally-videos li:first-child { border-top: 0; }
+  .tally-date { font-size: 13px; color: var(--muted); width: 3.4rem; flex: none; font-variant-numeric: tabular-nums; }
+  .tally-title { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+  .tally-title .item-open { font-size: 15px; }
+  .tally-videos .meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 0; }
+  .tally-videos .meta a { color: var(--link); font-weight: 600; font-size: 12px; }
+  @media (prefers-reduced-motion: reduce) { button.tally-tile { transition: none; } button.tally-tile:hover:not(:disabled) { transform: none; } }
   @media (max-width: 520px) { .tally-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .tally-tile { min-width: 0; } }
   /* Overview */
   .ov-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
@@ -296,6 +311,7 @@
     <div class="tally" id="tally">
       <span class="label" id="tally-label">Posted this month</span>
       <div class="tally-row" id="tally-row"></div>
+      <div class="tally-list" id="tally-list" hidden></div>
     </div>
     <form class="capture" id="quick-idea">
       <label class="sr" for="quick-title">New video title</label>
@@ -777,16 +793,16 @@ function view() {
   // Every video posted, with its date and platform: ideas marked Posted plus posts logged under stats.
   // A video that is both (same title and platform) counts once. Sample posts never mix with your own ideas.
   const videoLog = [], counted = new Set();
-  const log = (title, plat, date) => {
+  const log = (title, plat, date, src) => {
     if (!date) return;
     const k = String(title || '').trim().toLowerCase() + '|' + (plat || '');
-    if (counted.has(k)) return; counted.add(k); videoLog.push({date, plat: plat || ''});
+    if (counted.has(k)) return; counted.add(k); videoLog.push({date, plat: plat || '', title: title || 'Untitled', src});
   };
   const realPosts = state.posts.length > 0;
-  if (state.ideas.length || !realPosts) posted.forEach((i) => log(i.title, i.platform, i.posted));
-  if (realPosts) use('posts').forEach((p) => log(p.title, p.platform, p.date));
-  const month = today.slice(0, 7);
-  const tally = {month, byPlat: byPlatform(videoLog.filter((x) => x.date.startsWith(month)))};
+  if (state.ideas.length || !realPosts) posted.forEach((i) => log(i.title, i.platform, i.posted, {idea: i}));
+  if (realPosts) use('posts').forEach((p) => log(p.title, p.platform, p.date, {post: p}));
+  const month = today.slice(0, 7), thisMonth = videoLog.filter((x) => x.date.startsWith(month));
+  const tally = {month, byPlat: byPlatform(thisMonth), items: thisMonth};
   const plan = {
     bank: ideas.filter((i) => i.stage === 'idea').length,
     prod: ideas.filter((i) => i.stage !== 'idea').length,
@@ -846,18 +862,50 @@ function drawTally(t) {
   const plats = ['TikTok', 'Instagram', 'YouTube'].concat(Object.keys(t.byPlat).filter((p) => p && !['TikTok', 'Instagram', 'YouTube'].includes(p)));
   if (t.byPlat['']) plats.push('');
   let total = 0;
+  // Each tile is a button: click to list the videos behind the number, click again to close.
+  const tileBtn = (key, n, cls, label, aria) => {
+    const tile = el('button', 'tally-tile' + cls + (n ? '' : ' zero')); tile.type = 'button';
+    tile.setAttribute('aria-expanded', String(tallyOpen === key)); tile.setAttribute('aria-controls', 'tally-list');
+    tile.setAttribute('aria-label', aria);
+    tile.append(el('span', 'tally-num', String(n)), label);
+    tile.addEventListener('click', () => { tallyOpen = tallyOpen === key ? null : key; render(); });
+    row.append(tile);
+  };
   plats.forEach((p) => {
     const n = t.byPlat[p] || 0; total += n;
-    const tile = el('div', 'tally-tile' + (n ? '' : ' zero'));
     const name = el('span', 'pchip', p || 'No platform set'); name.style.setProperty('--pc', PLAT_COLOR[p] || 'var(--muted)');
-    tile.append(el('span', 'tally-num', String(n)), name);
-    tile.setAttribute('aria-label', n + ' ' + (p || 'no platform') + (n === 1 ? ' video' : ' videos') + ' posted');
-    row.append(tile);
+    tileBtn(p, n, '', name, n + ' ' + (p || 'no platform') + (n === 1 ? ' video' : ' videos') + ' posted. Show them');
   });
-  const all = el('div', 'tally-tile total' + (total ? '' : ' zero'));
-  all.append(el('span', 'tally-num', String(total)), el('span', 'meta', 'In total'));
-  row.append(all);
+  tileBtn('*', total, ' total', el('span', 'meta', 'In total'), total + (total === 1 ? ' video' : ' videos') + ' posted in total. Show them');
+
+  const box = $('tally-list');
+  if (tallyOpen !== null && tallyOpen !== '*' && !plats.includes(tallyOpen)) tallyOpen = null;
+  box.hidden = tallyOpen === null;
+  if (tallyOpen === null) return;
+  const items = t.items.filter((x) => tallyOpen === '*' || x.plat === tallyOpen).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const what = tallyOpen === '*' ? 'All videos' : (tallyOpen || 'No platform set') + ' videos';
+  box.replaceChildren(el('div', 'tally-list-head', what + ' posted in ' + FULL_MONTHS[m - 1]));
+  if (!items.length) { box.append(el('p', 'meta', 'Nothing posted here yet this month.')); return; }
+  const ul = el('ul', 'tally-videos');
+  items.forEach((x) => {
+    const li = el('li'), r = x.src.idea || x.src.post;
+    li.append(el('span', 'tally-date', day(x.date)));
+    const main = el('span', 'tally-title');
+    if (x.src.idea) { const b = el('button', 'item-open', x.title); b.type = 'button'; b.setAttribute('aria-label', 'Open ' + x.title); b.addEventListener('click', () => openIdea(x.src.idea)); main.append(b); }
+    else main.append(el('span', null, x.title));
+    li.append(main);
+    const meta = el('span', 'meta');
+    if (tallyOpen === '*') { const pc = platChip(x.plat); if (pc) meta.append(pc); }
+    const tag = acctTag(r); if (tag) meta.append(tag);
+    if (x.src.post) meta.append(document.createTextNode(short(x.src.post.views) + ' views'));
+    const link = x.src.idea && safeLink(x.src.idea.link);
+    if (link) { const a = el('a', null, 'Reference ↗'); a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer'; meta.append(a); }
+    if (meta.childNodes.length) li.append(meta);
+    ul.append(li);
+  });
+  box.append(ul);
 }
+let tallyOpen = null;
 
 /* ---------- overview: totals for a month or a year ----------
    Videos count on the day they were posted. Deal earnings count in the month a deal was marked paid

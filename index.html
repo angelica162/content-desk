@@ -238,6 +238,15 @@
     .cal-none { display: block; }
     .cal-head .meta { margin-left: 0; flex-basis: 100%; }
   }
+  /* Posted-this-month counter: one small tile per platform. */
+  .tally { display: flex; flex-direction: column; gap: 8px; }
+  .tally-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tally-tile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--drop); padding: 10px 14px; min-width: 7.5rem; display: flex; flex-direction: column; gap: 2px; }
+  .tally-tile .pchip { margin: 0; }
+  .tally-num { font-size: 1.6rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .tally-tile.zero .tally-num { color: var(--muted); font-weight: 600; }
+  .tally-tile.total { background: transparent; box-shadow: none; border-style: dashed; }
+  @media (max-width: 520px) { .tally-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .tally-tile { min-width: 0; } }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   footer { color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 16px; }
   @media (prefers-reduced-motion: no-preference) { .grow { transition: height 0.5s cubic-bezier(.2,.7,.2,1), y 0.5s cubic-bezier(.2,.7,.2,1); } }
@@ -273,6 +282,10 @@
 
   <section id="pipeline">
     <div class="sec-head"><h2>Content pipeline</h2><span class="chip" data-sample="ideas" hidden>Sample</span><p>Save ideas the moment you have them, then move each one along as you make it. Click a video title to add a hook, thumbnail, notes or a reference link.</p></div>
+    <div class="tally" id="tally">
+      <span class="label" id="tally-label">Posted this month</span>
+      <div class="tally-row" id="tally-row"></div>
+    </div>
     <form class="capture" id="quick-idea">
       <label class="sr" for="quick-title">New video title</label>
       <input type="text" id="quick-title" maxlength="140" required placeholder="Got a video idea? Type its title and press Enter" autocomplete="off">
@@ -726,13 +739,24 @@ function view() {
   const ideas = use('ideas').filter((i) => i.stage !== 'posted').sort((a, b) => ((a.due || '9999') < (b.due || '9999') ? -1 : 1));
   const posted = use('ideas').filter((i) => i.stage === 'posted').sort((a, b) => ((a.posted || '') < (b.posted || '') ? 1 : -1));
   const today = todayStr(), weekOut = fromT(toT(today) + 7 * DAY);
+  // Videos posted this calendar month, by platform: ideas marked Posted plus posts logged under stats.
+  // A video that is both (same title and platform) counts once. Sample posts never mix with your own ideas.
+  const month = today.slice(0, 7), counted = new Set(), byPlat = {};
+  const count = (title, plat) => {
+    const k = String(title || '').trim().toLowerCase() + '|' + (plat || '');
+    if (counted.has(k)) return; counted.add(k); byPlat[plat || ''] = (byPlat[plat || ''] || 0) + 1;
+  };
+  const realPosts = state.posts.length > 0;
+  if (state.ideas.length || !realPosts) posted.forEach((i) => { if ((i.posted || '').startsWith(month)) count(i.title, i.platform); });
+  if (realPosts) use('posts').forEach((p) => { if ((p.date || '').startsWith(month)) count(p.title, p.platform); });
+  const tally = {month, byPlat};
   const plan = {
     bank: ideas.filter((i) => i.stage === 'idea').length,
     prod: ideas.filter((i) => i.stage !== 'idea').length,
     week: ideas.filter((i) => i.due && i.due >= today && i.due <= weekOut).length,
     late: ideas.filter((i) => i.due && i.due < today).length,
   };
-  return {kpis, compare, weeks, formats, topPosts, deals, dealTotals, ideas, posted, plan, isSample: {posts: !state.posts.length, ideas: !state.ideas.length, deals: !state.deals.length}};
+  return {kpis, compare, weeks, formats, topPosts, deals, dealTotals, ideas, posted, plan, tally, isSample: {posts: !state.posts.length, ideas: !state.ideas.length, deals: !state.deals.length}};
 }
 
 /* ---------- rendering ---------- */
@@ -760,7 +784,7 @@ function render() {
   setText('p-bank', String(v.plan.bank)); setText('p-bank-w', v.plan.bank === 1 ? 'idea' : 'ideas');
   setText('p-prod', String(v.plan.prod)); setText('p-week', String(v.plan.week));
   $('p-late-wrap').hidden = !v.plan.late; setText('p-late', String(v.plan.late));
-  drawPosted(v.posted);
+  drawPosted(v.posted); drawTally(v.tally);
   drawCompare(v.compare);
   setText('t-posts', String(k.posts)); setText('t-posts-word', k.posts === 1 ? 'post' : 'posts');
   setText('t-views', short(k.views)); setText('t-follows', short(k.follows));
@@ -774,6 +798,27 @@ function render() {
   $('storage-warn').hidden = storageOk;
   drawWeekly(v.weeks); drawFormats(v.formats); drawBoard(v.ideas); drawCalendar(v.ideas, v.posted); drawPosts(v.topPosts); drawDeals(v.deals);
   setText('dt-paid', money(v.dealTotals.paid)); setText('dt-booked', money(v.dealTotals.booked)); setText('dt-talks', money(v.dealTotals.talks));
+}
+
+function drawTally(t) {
+  const [y, m] = t.month.split('-').map(Number);
+  setText('tally-label', 'Posted in ' + FULL_MONTHS[m - 1] + (y === new Date().getFullYear() ? '' : ' ' + y));
+  const row = $('tally-row'); row.replaceChildren();
+  // TikTok, Instagram and YouTube always show; other platforms only once something is posted there.
+  const plats = ['TikTok', 'Instagram', 'YouTube'].concat(Object.keys(t.byPlat).filter((p) => p && !['TikTok', 'Instagram', 'YouTube'].includes(p)));
+  if (t.byPlat['']) plats.push('');
+  let total = 0;
+  plats.forEach((p) => {
+    const n = t.byPlat[p] || 0; total += n;
+    const tile = el('div', 'tally-tile' + (n ? '' : ' zero'));
+    const name = el('span', 'pchip', p || 'No platform set'); name.style.setProperty('--pc', PLAT_COLOR[p] || 'var(--muted)');
+    tile.append(el('span', 'tally-num', String(n)), name);
+    tile.setAttribute('aria-label', n + ' ' + (p || 'no platform') + (n === 1 ? ' video' : ' videos') + ' posted');
+    row.append(tile);
+  });
+  const all = el('div', 'tally-tile total' + (total ? '' : ' zero'));
+  all.append(el('span', 'tally-num', String(total)), el('span', 'meta', 'In total'));
+  row.append(all);
 }
 
 function drawCompare(rows) {
